@@ -1,7 +1,7 @@
 name: Coleta VTEX completa (nuvem)
 
 # Crawl COMPLETO dos VTEX (Savegnago, Covabra, Atacadao, Oba) - descobre produtos novos.
-# E o crawl pesado, 1x/dia. Depois: poda do historico + conferidor (auto-cura).
+# E o crawl pesado, 1x/dia. Depois: conferidor (auto-cura).
 # Era a tarefa MercadoBarato-Rapidos do PC.
 
 on:
@@ -21,6 +21,5 @@ jobs:
       timeout: 330
       comandos: |
         python coletar.py savegnago covabra atacadao oba
-        python manutencao.py || echo "::warning::manutencao falhou (segue)"
         python agrupar_equivalentes.py || echo "::warning::equivalencias falharam (segue com as de ontem)"
         python conferir_precos.py --corrigir || echo "::warning::conferidor achou divergencias (ver log)"

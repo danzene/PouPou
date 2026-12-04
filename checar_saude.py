@@ -8,6 +8,7 @@ em out/2026 e ficou ~2 dias em 0% com todos os robôs dizendo "sucesso").
 Alarme, por mercado ativo de config/mercados.json:
 - nenhum preço no banco;
 - última coleta há mais de MAX_HORAS (30h: toda coleta roda ao menos 1x/dia);
+- banco passando de AVISO_MB (aviso antecipado do limite do Supabase);
 - menos de MIN_PCT (50%) do catálogo vivo (visto em 7 dias) confirmado nas últimas 24h —
   a mesma conta da "saúde da coleta" do /gestao.
 
@@ -34,6 +35,8 @@ log = logging.getLogger("saude")
 
 MAX_HORAS = 30
 MIN_PCT = 50
+LIMITE_MB = 500   # plano grátis do Supabase (soma dos bancos da organização)
+AVISO_MB = 380    # avisa muito antes de encostar no limite
 
 
 def main() -> int:
@@ -71,6 +74,14 @@ def main() -> int:
             problemas.append(f"{nome}: sem coleta há {horas:.0f}h")
         elif pct < MIN_PCT:
             problemas.append(f"{nome}: só {pct}% atualizado em 24h")
+
+    try:   # tamanho do banco: passar do limite faz o Supabase bloquear o app
+        mb = round(conn.execute("SELECT sum(pg_database_size(datname)) / 1048576.0 AS mb FROM pg_database").fetchone()["mb"])
+        log.info("banco: %d MB de %d MB", mb, LIMITE_MB)
+        if mb >= AVISO_MB:
+            problemas.append(f"Banco com {mb} MB (limite grátis: {LIMITE_MB} MB): reduzir ou planejar o plano pago")
+    except Exception:  # noqa: BLE001
+        log.exception("não consegui ver o tamanho do banco (segue)")
 
     try:
         database.garantir_painel(conn)

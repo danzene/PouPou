@@ -24,6 +24,11 @@ def _pg_dsn() -> str:
     return os.getenv("DATABASE_URL", "").strip()
 
 
+def tabela_historico() -> str:
+    """De onde ler o histórico de preços: no Postgres, precos_hist junta os recentes com os antigos compactados."""
+    return "precos_hist" if _pg_dsn() else "precos"
+
+
 class _PgConn:
     """Deixa o código que fala 'SQLite' (placeholders '?', row['coluna'], conn.execute)
     rodar sobre Postgres/Supabase SEM reescrever as queries. Traduz '?'->'%s' (escapando
@@ -424,7 +429,10 @@ def podar_historico(conn: sqlite3.Connection, manter_dias: int = 90) -> dict:
       1) mantém no MÁXIMO 1 snapshot por (ean, mercado, dia) — o último do dia;
       2) descarta snapshots mais antigos que `manter_dias` dias.
     `precos_atual` (tabela quente) e o snapshot mais recente de cada par são sempre
-    preservados. Devolve a contagem antes/depois. NÃO roda VACUUM (ver manutencao.py)."""
+    preservados. Devolve a contagem antes/depois. NÃO roda VACUUM (ver manutencao.py).
+    Só no SQLite local: no Supabase o histórico nunca é apagado (privado.compactar_precos)."""
+    if _pg_dsn():
+        raise RuntimeError("no Supabase o histórico não é apagado: use privado.compactar_precos()")
     from datetime import datetime, timedelta, timezone
     antes = int(conn.execute("SELECT COUNT(*) AS n FROM precos").fetchone()["n"])
     # 1) colapsa intra-dia: por (ean, mercado, dia) sobra só o id mais alto (= mais recente).

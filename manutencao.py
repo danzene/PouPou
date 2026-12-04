@@ -41,6 +41,15 @@ def _mb(caminho: Path) -> float:
 
 
 def main(argv: list[str]) -> int:
+    if os.getenv("DATABASE_URL", "").strip():   # Supabase: compacta os antigos, nunca apaga
+        conn = database.conectar()
+        conn.execute("SET statement_timeout = '15min'")
+        n = conn.execute("SELECT privado.compactar_precos(60) AS n").fetchone()["n"]
+        log.info("histórico compactado: %d registros (nada apagado)", n)
+        conn.execute("RESET statement_timeout")
+        conn.close()
+        return 0
+
     manter_dias = int(argv[1]) if len(argv) > 1 else 90
     db_path = os.getenv("DB_PATH", "dados/precos.db")
     caminho = Path(db_path)

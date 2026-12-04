@@ -1202,7 +1202,7 @@ def _conn():
 
 def _sparkline(conn: sqlite3.Connection, ean: str, mercado_id: int) -> list[float]:
     linhas = conn.execute(
-        "SELECT preco FROM precos WHERE ean=? AND mercado_id=? ORDER BY coletado_em",
+        f"SELECT preco FROM {database.tabela_historico()} WHERE ean=? AND mercado_id=? ORDER BY coletado_em",
         (ean, mercado_id),
     ).fetchall()
     pts = [round(r["preco"], 2) for r in linhas]
@@ -1224,7 +1224,8 @@ def _ref_historico(conn: sqlite3.Connection, ean: str, mercado_id: int, atual: f
     """Preço típico recente (média dos últimos ~30 snapshots, excluindo o atual) para
     dar a sensação de 'quanto caiu vs. os dias anteriores'. None se histórico curto."""
     rows = conn.execute(
-        "SELECT preco FROM precos WHERE ean=? AND mercado_id=? ORDER BY coletado_em DESC LIMIT 30",
+        f"SELECT preco FROM {database.tabela_historico()} WHERE ean=? AND mercado_id=? "
+        "ORDER BY coletado_em DESC LIMIT 30",
         (ean, mercado_id),
     ).fetchall()
     precos = [r["preco"] for r in rows]
@@ -1243,7 +1244,7 @@ def _refs_historico(conn, pares: list[tuple[str, int]]) -> dict[tuple[str, int],
     precos: dict[tuple[str, int], list[float]] = {}
     for r in conn.execute(
             "SELECT v.ean, v.mid, h.preco FROM unnest(?::text[], ?::bigint[]) AS v(ean, mid) "
-            "CROSS JOIN LATERAL (SELECT preco, coletado_em FROM precos WHERE ean = v.ean AND mercado_id = v.mid "
+            "CROSS JOIN LATERAL (SELECT preco, coletado_em FROM precos_hist WHERE ean = v.ean AND mercado_id = v.mid "
             "ORDER BY coletado_em DESC LIMIT 30) h ORDER BY v.ean, v.mid, h.coletado_em DESC",
             ([p[0] for p in pares], [p[1] for p in pares])).fetchall():
         precos.setdefault((r["ean"], r["mid"]), []).append(r["preco"])
@@ -1838,7 +1839,7 @@ def historico(ean: str, response: Response, authorization: str | None = Header(N
         linhas = conn.execute(
             f"""
             SELECT m.nome AS mercado, m.cor_badge, p.preco, p.preco_por_unidade, p.coletado_em
-            FROM precos p JOIN mercados m ON m.id = p.mercado_id
+            FROM {database.tabela_historico()} p JOIN mercados m ON m.id = p.mercado_id
             WHERE p.ean IN ({ph})
             ORDER BY m.nome, p.coletado_em
             """,

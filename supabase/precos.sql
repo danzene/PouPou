@@ -53,7 +53,7 @@ create table if not exists public.precos (
   origem            text default 'online',
   coletado_em       text not null            -- ISO 8601 UTC (string, ordena lexicograficamente)
 );
-create index if not exists idx_precos_ean on public.precos(ean);
+-- idx_precos_ean removido em 04/12/2026: idx_precos_ean_merc_col (ean, mercado_id, coletado_em) já atende buscas só por ean
 create index if not exists idx_precos_mercado on public.precos(mercado_id);
 create index if not exists idx_precos_coletado on public.precos(coletado_em);
 create index if not exists idx_precos_ean_merc_col on public.precos(ean, mercado_id, coletado_em);

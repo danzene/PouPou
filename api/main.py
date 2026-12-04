@@ -30,6 +30,8 @@ from pathlib import Path
 import httpx
 from dotenv import load_dotenv
 from fastapi import Body, FastAPI, Header, HTTPException, Request, Response
+from fastapi.concurrency import run_in_threadpool
+from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import FileResponse, HTMLResponse
 
 from analise import normalizar
@@ -42,6 +44,7 @@ FRONT = RAIZ / "front" / "index.html"
 LOGOS_DIR = RAIZ / "front" / "logos"
 
 app = FastAPI(title="Comparador de Preços — RM Campinas", version="0.5")
+app.add_middleware(GZipMiddleware, minimum_size=1000)   # fora da Vercel ninguém garante a compressão
 
 
 # ===================== COLETA NA NUVEM (Pague Menos, IP no Brasil) =====================
@@ -1171,7 +1174,7 @@ _SPARK_N = 12  # nº máximo de pontos na sparkline
 def _conn():
     """Conexão por request via backend dual (Postgres se DATABASE_URL; senão SQLite).
     O `unaccent` é função custom no SQLite; no Postgres é a extensão nativa (via search_path)."""
-    c = database.conectar(os.getenv("DB_PATH", "dados/precos.db"))
+    c = database.conectar_api(os.getenv("DB_PATH", "dados/precos.db"))
     if hasattr(c, "create_function"):   # só o sqlite3.Connection tem isso
         c.create_function("unaccent", 1, _unaccent, deterministic=True)
     return c
@@ -1209,6 +1212,22 @@ def _ref_historico(conn: sqlite3.Connection, ean: str, mercado_id: int, atual: f
         return None
     anteriores = precos[1:]  # exclui o mais recente (que é ~o preço atual)
     return sum(anteriores) / len(anteriores)
+
+
+def _refs_historico(conn, pares: list[tuple[str, int]]) -> dict[tuple[str, int], float | None]:
+    """_ref_historico de VÁRIOS (ean, mercado) numa ida só ao banco (mesma conta)."""
+    if not pares:
+        return {}
+    if hasattr(conn, "create_function"):   # SQLite não tem LATERAL
+        return {p: _ref_historico(conn, p[0], p[1], 0) for p in pares}
+    precos: dict[tuple[str, int], list[float]] = {}
+    for r in conn.execute(
+            "SELECT v.ean, v.mid, h.preco FROM unnest(?::text[], ?::bigint[]) AS v(ean, mid) "
+            "CROSS JOIN LATERAL (SELECT preco, coletado_em FROM precos WHERE ean = v.ean AND mercado_id = v.mid "
+            "ORDER BY coletado_em DESC LIMIT 30) h ORDER BY v.ean, v.mid, h.coletado_em DESC",
+            ([p[0] for p in pares], [p[1] for p in pares])).fetchall():
+        precos.setdefault((r["ean"], r["mid"]), []).append(r["preco"])
+    return {p: (sum(v[1:]) / len(v[1:]) if len(v) >= 4 else None) for p, v in precos.items()}
 
 
 # colunas do ranking (reusadas na versão por-1-ean e na versão EM LOTE)
@@ -2006,24 +2025,31 @@ def cesta(authorization: str | None = Header(None), mercados: str | None = None)
         economia_mercados = 0.0   # vs. comprar cada item no mercado mais caro que o tem
         economia_dias = 0.0       # vs. o preço típico recente (queda de preço nos dias)
 
+        # tudo que a lista precisa do banco, em poucas idas (eram 4 por item)
+        eans_prod = list({it["ean"] for it in itens_lista if not _eh_fresco_key(it["ean"])})
+        prods = {r["ean"]: r for r in conn.execute(
+            f"SELECT ean, nome_canonico, marca, imagem_url FROM produtos WHERE ean IN ({','.join('?' * len(eans_prod))})",
+            tuple(eans_prod)).fetchall()} if eans_prod else {}
+        rankings = _rankings_lote(conn, eans_prod)
+        for it in itens_lista:
+            if _eh_fresco_key(it["ean"]) and it["ean"] not in rankings:
+                rankings[it["ean"]] = _ranking_fresco(conn, _fresco_chave(it["ean"]))
+        if filtro_slugs:   # modo "Meus mercados": só os favoritos entram na comparação do item
+            rankings = {e: [r for r in rk if r["mercado_slug"] in filtro_slugs] for e, rk in rankings.items()}
+        refs = _refs_historico(conn, [(e, rk[0]["mercado_id"]) for e, rk in rankings.items() if rk])
+
         for it in itens_lista:
             ean, qtd = it["ean"], (it["quantidade"] or 1)
+            ranking = [dict(r) for r in rankings.get(ean, [])]
             if _eh_fresco_key(ean):
                 prod = None
-                ranking = _ranking_fresco(conn, _fresco_chave(ean))
                 nome_prod = (it["nome"] if "nome" in it.keys() else None) or _fresco_chave(ean)
                 marca_prod = img_prod = None
             else:
-                prod = conn.execute(
-                    "SELECT nome_canonico, marca, imagem_url FROM produtos WHERE ean = ?", (ean,)
-                ).fetchone()
-                ranking = _ranking_enriquecido(conn, ean, com_sparkline=False)  # último preço por mercado
+                prod = prods.get(ean)
                 nome_prod = prod["nome_canonico"] if prod else ean
                 marca_prod = prod["marca"] if prod else None
                 img_prod = prod["imagem_url"] if prod else None
-            if filtro_slugs:   # modo "Meus mercados": só os favoritos entram na comparação do item
-                ranking = [r for r in ranking if r["mercado_slug"] in filtro_slugs]
-            por_mercado = {r["mercado_slug"]: r for r in ranking}
             # total por mercado
             slugs_com = set()
             menor_i = min((r["preco"] for r in ranking), default=0.0)
@@ -2070,7 +2096,7 @@ def cesta(authorization: str | None = Header(None), mercados: str | None = None)
                 if len(precos_i) >= 2:                       # vs. mercado mais caro que tem o item
                     eco_merc_item = round((max(precos_i) - melhor["preco"]) * qtd, 2)
                     economia_mercados += eco_merc_item
-                ref_hist = _ref_historico(conn, ean, melhor["mercado_id"], melhor["preco"])
+                ref_hist = refs.get((ean, melhor["mercado_id"]))
                 if ref_hist and ref_hist > melhor["preco"]:  # preço caiu vs. dias anteriores
                     eco_dias_item = round((ref_hist - melhor["preco"]) * qtd, 2)
                     economia_dias += eco_dias_item
@@ -2844,11 +2870,11 @@ async def webhook_mp(request: Request):
               or request.query_params.get("type") or request.query_params.get("topic"))
     try:
         if topico == "payment":
-            _proc_payment(data_id)
+            await run_in_threadpool(_proc_payment, data_id)   # não trava os outros pedidos
         elif topico == "subscription_authorized_payment":   # cada cobrança recorrente do cartão
-            _proc_authorized_payment(data_id)
+            await run_in_threadpool(_proc_authorized_payment, data_id)
         elif topico == "subscription_preapproval":           # status da assinatura (authorized/cancelled/…)
-            _proc_preapproval(data_id)
+            await run_in_threadpool(_proc_preapproval, data_id)
     except Exception as e:  # noqa: BLE001
         logging.getLogger("api").warning("webhook mp %s/%s: %s", topico, data_id, e)
         # 500 pro MP reenviar (com 200 o pagamento podia ficar sem liberar pra sempre); a

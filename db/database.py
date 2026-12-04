@@ -10,6 +10,8 @@ from __future__ import annotations
 import os
 import re
 import sqlite3
+import threading
+import time
 import unicodedata
 from pathlib import Path
 
@@ -35,7 +37,8 @@ class _PgConn:
         # connect_timeout: falha rápido (10s) em vez de pendurar o request/boot indefinidamente
         # se o banco não responder (ex.: rede do host novo ainda não resolveu a rota).
         self._c = psycopg.connect(dsn, autocommit=True, row_factory=dict_row,
-                                  prepare_threshold=None, connect_timeout=10)
+                                  prepare_threshold=None, connect_timeout=10,
+                                  keepalives_idle=30, keepalives_interval=10, keepalives_count=3)
         # inclui 'extensions' no path pra achar unaccent() (Supabase instala extensões lá).
         try:
             self._c.execute("SET search_path TO public, extensions")
@@ -71,6 +74,78 @@ class _PgConn:
             self._c.close()
         except Exception:  # noqa: BLE001
             pass
+
+
+class _PgConnReusada(_PgConn):
+    """Conexão emprestada do estoque da API: o close() DEVOLVE em vez de desligar. Abrir uma conexão
+    nova custa ~8 idas ao banco (perto de 1 s com o servidor fora do Brasil). Cada pedido recebe um
+    objeto novo, então um close() repetido não devolve a mesma conexão duas vezes."""
+    _livres: list = []          # [(conexão, quando foi devolvida)]
+    _trava = threading.Lock()
+    MAX_LIVRES = 4              # o pooler do Supabase divide as vagas com os coletores
+    _vagas = threading.BoundedSemaphore(8)   # o pooler recusa a 16ª conexão: melhor esperar a vez
+    ESPERA_S = 15
+    CONFERE_S = 20              # parada há mais que isso: testa antes de usar
+    VENCE_S = 240               # parada há mais que isso: descarta
+
+    def __init__(self, dsn: str) -> None:
+        self._c = None
+        self._tem_vaga = self._vagas.acquire(timeout=self.ESPERA_S)   # sem vaga a tempo: tenta assim mesmo
+        try:
+            self._pega(dsn)
+        except BaseException:
+            self._solta_vaga()
+            raise
+
+    def _solta_vaga(self) -> None:
+        if self._tem_vaga:
+            self._tem_vaga = False
+            self._vagas.release()
+
+    def _pega(self, dsn: str) -> None:
+        while True:
+            with self._trava:
+                item = self._livres.pop() if self._livres else None
+            if item is None:
+                _PgConn.__init__(self, dsn)
+                return
+            c, quando = item
+            parada = time.monotonic() - quando
+            try:
+                if parada < self.VENCE_S:
+                    if parada > self.CONFERE_S:
+                        c.execute("SELECT 1")
+                    self._c = c
+                    return
+            except Exception:  # noqa: BLE001
+                pass
+            try:
+                c.close()
+            except Exception:  # noqa: BLE001
+                pass
+
+    def close(self):
+        c, self._c = self._c, None
+        if c is None:
+            return
+        try:
+            from psycopg.pq import TransactionStatus
+            if not c.closed and c.info.transaction_status == TransactionStatus.IDLE:
+                with self._trava:
+                    if len(self._livres) < self.MAX_LIVRES:
+                        self._livres.append((c, time.monotonic()))
+                        return
+            c.close()
+        except Exception:  # noqa: BLE001
+            pass
+        finally:
+            self._solta_vaga()
+
+
+def conectar_api(db_path: str | Path = "dados/precos.db"):
+    """Como conectar(), mas no Postgres reaproveita conexões abertas. Só a API usa."""
+    dsn = _pg_dsn()
+    return _PgConnReusada(dsn) if dsn else conectar(db_path)
 
 
 def conectar(db_path: str | Path = "dados/precos.db"):

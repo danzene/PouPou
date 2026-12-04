@@ -3788,11 +3788,12 @@ async function checarVersao(){
   if(!APP_VERSAO||AVISO_VERSAO) return;
   let d; try{ d=await fetch(`${API}/versao`,{cache:"no-store"}).then(r=>r.json()); }catch(e){ return; }
   if(!d||!d.versao||d.versao===APP_VERSAO) return;
-  let ultima=0; try{ ultima=+sessionStorage.getItem("mb_auto_upd")||0; }catch(e){}
-  if(!MEXEU && Date.now()-ultima>120000){
-    try{ sessionStorage.setItem("mb_auto_upd",String(Date.now())); }catch(e){}
-    return atualizarApp();
-  }
+  // recarrega sozinho só 1x por versão nova e só se deu pra anotar isso (sem anotar, viraria um laço sem fim)
+  let pode=false;
+  try{ const [quando,qual]=(sessionStorage.getItem("mb_auto_upd")||"").split("|");
+    pode=!MEXEU && qual!==d.versao && Date.now()-(+quando||0)>120000;
+    if(pode) sessionStorage.setItem("mb_auto_upd",`${Date.now()}|${d.versao}`); }catch(e){ pode=false; }
+  if(pode) return atualizarApp();
   mostrarAvisoVersao();
 }
 function mostrarAvisoVersao(){ AVISO_VERSAO=true;

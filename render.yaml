@@ -2,7 +2,8 @@
 # Um único serviço web: o FastAPI serve a API, o front (front/index.html) e as logos.
 # Mesmo-origem (const API="" no front) => sem CORS.
 #
-# O ÚNICO segredo é DATABASE_URL (Supabase → Settings → Database → Connection string,
+# Segredos: DATABASE_URL, MP_ACCESS_TOKEN e MP_WEBHOOK_SECRET.
+# DATABASE_URL (Supabase → Settings → Database → Connection string,
 # use o SESSION POOLER). Fica com sync:false: você cola no painel do Render, NUNCA no git.
 # SUPABASE_URL e a anon key têm default público embutido no código, então não precisam
 # de env var (mas dá pra sobrescrever com SUPABASE_URL / SUPABASE_ANON_KEY se quiser).
@@ -11,13 +12,18 @@ services:
     name: poupou
     runtime: python
     plan: free
+    region: virginia   # a mais perto do banco (São Paulo); não dá pra trocar depois
     branch: main
     buildCommand: pip install -r requirements.txt
     startCommand: uvicorn api.main:app --host 0.0.0.0 --port $PORT
-    healthCheckPath: /
+    healthCheckPath: /versao
     autoDeploy: true
     envVars:
       - key: PYTHON_VERSION
         value: "3.12.4"
       - key: DATABASE_URL
+        sync: false
+      - key: MP_ACCESS_TOKEN      # Mercado Pago: sem ele o pagamento não abre
+        sync: false
+      - key: MP_WEBHOOK_SECRET    # sem ele o plano não libera depois do pagamento
         sync: false

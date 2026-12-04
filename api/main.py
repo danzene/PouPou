@@ -419,12 +419,17 @@ def _uid_do_header(authorization: str | None) -> str | None:
     ent = _tok_cache.get(token)
     if ent and ent[1] > time.time():
         return ent[0]
-    try:
-        r = _AUTH_HTTP.get(f"{SUPABASE_URL}/auth/v1/user",
-                           headers={"Authorization": f"Bearer {token}", "apikey": SUPABASE_ANON})
-        uid = r.json().get("id") if r.status_code == 200 else None
-    except Exception:  # noqa: BLE001
-        uid = None
+    uid = None
+    for _ in range(2):   # falha de rede ou do Supabase não pode transformar assinante em visitante: tenta 2x
+        try:
+            r = _AUTH_HTTP.get(f"{SUPABASE_URL}/auth/v1/user",
+                               headers={"Authorization": f"Bearer {token}", "apikey": SUPABASE_ANON})
+            if r.status_code == 200:
+                uid = r.json().get("id")
+            if r.status_code < 500 and r.status_code != 429:
+                break
+        except Exception:  # noqa: BLE001
+            pass
     if uid:
         _tok_cache[token] = (uid, time.time() + 300)  # cache 5 min
     return uid

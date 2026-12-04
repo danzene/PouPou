@@ -1785,7 +1785,7 @@ function renderDrawer(prod){
   const rk=prod.ranking||[], best=rk[0];
   // grátis não vê OS MERCADOS (o "onde"), só o menor preço. O servidor já manda sem a loja;
   // se a resposta veio sem nome (sessão caiu, etc.), a tela também trava.
-  const prem=acessoPremium() && (!best || !!best.mercado);
+  const prem=best ? !!best.mercado : acessoPremium();
   marcaConferencia(best);
   const naCesta=CESTA_EANS.has(prod.ean);
   const cheapPts=_serie(DRAWER.cheap);
@@ -1827,8 +1827,8 @@ function renderDrawer(prod){
             <div class="cmp-over" onclick="abrirCadeado(event)">
               <div class="pw-lock">${ic("lock")}</div>
               <div class="cmp-tit">Veja o preço em cada mercado</div>
-              <button class="pw-cta" type="button" onclick="abrirCadeado(event,this)">${ic("crown")} ${acessoPremium()?"Ver onde está mais barato":(trialJaUsado()||plano()==="assinante")?"Assine e desbloqueie":`Cadastre-se — ${trialDiasOferta()} dias grátis`}</button>
-              ${acessoPremium()?"":`<div class="pw-fine">${(trialJaUsado()||plano()==="assinante")?`a partir de ${PRECO_MENSAL}/mês`:`${trialDiasOferta()} dias grátis · sem cartão`}</div>`}
+              <button class="pw-cta" type="button" onclick="abrirCadeado(event,this)">${ic("crown")} ${(acessoPremium()||planoIncerto())?"Ver onde está mais barato":(trialJaUsado()||plano()==="assinante")?"Assine e desbloqueie":`Cadastre-se — ${trialDiasOferta()} dias grátis`}</button>
+              ${(acessoPremium()||planoIncerto())?"":`<div class="pw-fine">${(trialJaUsado()||plano()==="assinante")?`a partir de ${PRECO_MENSAL}/mês`:`${trialDiasOferta()} dias grátis · sem cartão`}</div>`}
             </div>
           </div>`}
     </div>
@@ -1846,7 +1846,7 @@ function drFoot(onAdd, naLista, travado){
   const voltar=`<button class="drawer-voltar" type="button" onclick="fecharProduto()">← Voltar</button>`;
   if(!travado) return `<div class="drawer-foot"><button class="btn-primary" style="margin:0" onclick="${onAdd}">${add}</button>${voltar}</div>`;
   const gratis=!estaLogado() || (!trialJaUsado() && plano()!=="assinante");
-  const txt=acessoPremium()?"Ver onde está mais barato":(gratis?"Ver onde está mais barato — grátis":"Assine e veja onde está mais barato");
+  const txt=(acessoPremium()||planoIncerto())?"Ver onde está mais barato":(gratis?"Ver onde está mais barato — grátis":"Assine e veja onde está mais barato");
   return `<div class="drawer-foot">
     <button class="btn-primary dr-cta" type="button" onclick="abrirCadeado(event,this)">${ic("lock")} ${txt}</button>
     <div class="dr-foot-row"><button class="drawer-sec" type="button" onclick="${onAdd}">${add}</button>${voltar}</div></div>`;
@@ -2084,7 +2084,7 @@ function cardProduto(p){
   const price=`<div class="prod-price">
       <span class="lbl-menor">menor preço</span>
       <div class="prod-preco num">${brl(p.menor_preco)}</div>
-      ${marcaConferencia(best)||""}${best?((acessoPremium()&&best.mercado)
+      ${marcaConferencia(best)||""}${best?(best.mercado
         ? `<div class="prod-mkt">${badgeMini({nome:best.mercado,cor_badge:best.cor_badge})} ${esc(best.mercado)}</div>`
         : `<button type="button" class="prod-mkt oculto" onclick="abrirCadeado(event,this)">${ic("lock")} <span>ver o mercado</span></button>`):""}
       ${economiaChip(rk)}${faixaPrecos(rk)}
@@ -2513,7 +2513,7 @@ function cardItemCesta(it){
   const uni=it.rotulo?" "+it.rotulo.replace(/R\$/,"").trim():"";
   const m=it.melhor, preco=m?brl(m.preco)+uni:"—";
   // grátis vê o menor PREÇO, mas não em QUAL mercado (o "onde" é o que vale)
-  const merc=m?((acessoPremium()&&m.mercado)
+  const merc=m?(m.mercado
     ? `${esc(m.mercado)} ${m.url?verLink(m.url,m.mercado):""}`
     : `<button type="button" class="mkt-oculto" onclick="abrirCadeado(event,this)">${ic("lock")} ver o mercado</button>`):"sem preço";
   const queda=(it.economia_dias_item>0&&it.preco_ref_dias)?`<span class="queda">↓ caiu de ${brl(it.preco_ref_dias)}</span>`:"";
@@ -2724,11 +2724,28 @@ function atualizarHeroCTA(){
 function heroCtaClique(){ window.__heroPend=0; if(estaLogado()) desbloquear(); else abrirCadastro(()=>{ if(!acessoPremium()) desbloquear(); }); }
 
 // Perfil (plano/trial) na conta do Supabase. O cache atualiza na hora; o banco em seguida.
+// PERFIL_OK: o banco confirmou o plano. Falha de rede ou login se renovando NÃO pode virar "grátis": tenta de
+// novo e, enquanto isso, vale o último plano conhecido deste aparelho (a trava de verdade é no servidor).
+let PERFIL_OK=false, _perfilT=null, _perfilEm=0, _perfilFalhas=0;
+function planoIncerto(){ return estaLogado() && !PERFIL_OK; }
+function perfilDeNovo(espera){ clearTimeout(_perfilT);
+  _perfilT=setTimeout(async()=>{ if(!SESSAO) return; const antes=acessoPremium();
+    await carregarPerfil(); atualizarContaUI(); if(acessoPremium() && !antes) reabrir(); }, espera); }
 async function carregarPerfil(){
-  if(!sb||!SESSAO){ PERFIL={plano:"gratis",trial_ini:null,trial_usado:false,nome:null,is_admin:false,plano_expira_em:null,mp_preapproval_id:null,mp_status:null,trial_dias:null,indicado_por:null}; return; }
-  try{ const {data}=await sb.from("profiles").select("plano,trial_ini,trial_usado,nome,is_admin,plano_expira_em,mp_preapproval_id,mp_status,trial_dias,indicado_por").eq("id",SESSAO.user.id).maybeSingle();
+  if(!sb||!SESSAO){ PERFIL_OK=false; PERFIL={plano:"gratis",trial_ini:null,trial_usado:false,nome:null,is_admin:false,plano_expira_em:null,mp_preapproval_id:null,mp_status:null,trial_dias:null,indicado_por:null}; return; }
+  const uid=SESSAO.user.id; let ok=false;
+  for(const espera of [0,500,1500]){
+    if(espera) await new Promise(r=>setTimeout(r,espera));
+    if(!SESSAO || SESSAO.user.id!==uid) return;   // saiu ou trocou de conta no meio
+    try{ const {data,error}=await sb.from("profiles").select("plano,trial_ini,trial_usado,nome,is_admin,plano_expira_em,mp_preapproval_id,mp_status,trial_dias,indicado_por").eq("id",uid).maybeSingle();
+    if(error) continue;
     if(data) PERFIL={plano:data.plano||"gratis", trial_ini:data.trial_ini, trial_usado:!!data.trial_usado, nome:data.nome, is_admin:!!data.is_admin, plano_expira_em:data.plano_expira_em, mp_preapproval_id:data.mp_preapproval_id, mp_status:data.mp_status, trial_dias:data.trial_dias, indicado_por:data.indicado_por};
-  }catch(e){}
+    ok=true; break; }catch(e){}
+  }
+  PERFIL_OK=ok;
+  if(ok){ _perfilFalhas=0; lsSet("mb_perfil",JSON.stringify({uid,p:{...PERFIL,is_admin:false}})); }
+  else{ try{ const g=JSON.parse(lsGet("mb_perfil","null")); if(g&&g.uid===uid) PERFIL=g.p; }catch(e){}
+    if(++_perfilFalhas<=5) perfilDeNovo(5000*2**_perfilFalhas); }   // 10 s, 20 s… e para (sem laço)
   await carregarFavoritos();   // hidrata "meus mercados" da conta (sync entre dispositivos)
 }
 function ehAdmin(){ return !!(PERFIL && PERFIL.is_admin); }
@@ -2753,13 +2770,17 @@ let _desbloqueando=false;
 let _telaDesatualizada=false, _sessaoRenovada=false, _renovadaEm=0;
 // telas que recebem "premium" do servidor (ofertas, clube, lista) usam a mesma marca
 function confereServidor(d){ if(!d||d.premium===undefined||!estaLogado()) return;
+  if(d.premium && !acessoPremium() && Date.now()-_perfilEm>15000){ _perfilEm=Date.now(); perfilDeNovo(0); }
   if(acessoPremium() && d.premium===false) _telaDesatualizada=true; else if(d.premium){ _telaDesatualizada=false; _sessaoRenovada=false; } }
 function marcaConferencia(best){ if(!best||!estaLogado()) return;
+  if(best.mercado && !acessoPremium() && Date.now()-_perfilEm>15000){ _perfilEm=Date.now(); perfilDeNovo(0); }   // servidor liberou e o perfil daqui está velho
   if(acessoPremium() && !best.mercado) _telaDesatualizada=true; else if(best.mercado){ _telaDesatualizada=false; _sessaoRenovada=false; } }
 async function desbloquear(btn){
   // visitante -> cadastro (aba "Criar conta"); criar a conta já liga o teste e reabre com os mercados
   if(!estaLogado()){ abrirCadastro(()=>{ if(!acessoPremium()) desbloquear(); }); return; }
   if(_desbloqueando) return;   // ainda ligando o teste (toque duplo) -> ignora
+  if(planoIncerto()){ await carregarPerfil(); atualizarContaUI();
+    if(planoIncerto()){ toast("Não conseguimos confirmar seu plano agora — tente de novo em instantes."); return; } }
   if(acessoPremium()){
     if(_telaDesatualizada){
       if(_sessaoRenovada && Date.now()-_renovadaEm<15000){ toast("Não conseguimos confirmar sua assinatura agora — tente de novo em instantes."); return; }
@@ -2829,6 +2850,9 @@ function reabrir(){
 //   anual + 'parcelado' -> pagamento único no cartão, à vista ou parcelado (não renova).
 async function assinarAgora(plano, metodo){
   if(!estaLogado()){ abrirLogin(()=>assinarAgora(plano,metodo),"entrar"); return; }
+  if(planoIncerto()){ await carregarPerfil(); atualizarContaUI();   // nunca cobrar quem já paga por falha de conexão
+    if(planoIncerto()){ toast("Não conseguimos confirmar seu plano agora — tente de novo em instantes."); return; }
+    if(assinanteAtivo()){ toast("Você já é assinante do PouPou+ 🎉"); loadPerfil(); return; } }
   plano=(plano==="anual")?"anual":"mensal";
   metodo=(metodo==="cartao"||metodo==="parcelado")?metodo:"pix";
   if(plano==="mensal") metodo="cartao";   // mensal é só no cartão (renova sozinho)
@@ -2973,7 +2997,7 @@ function traduzErroAuth(m){
   if(m.includes("rate limit")||m.includes("too many")||m.includes("seconds")) return "Muitas tentativas. Espere um minutinho.";
   return "Não deu pra entrar agora. Tente de novo.";
 }
-async function sair(){ if(sb){ try{ await sb.auth.signOut(); }catch(e){} } SESSAO=null; PERFIL={plano:"gratis",trial_ini:null,trial_usado:false,nome:null}; CESTA_EANS=new Set(); HIST_CACHE={}; setFavMercados([]); atualizarContaUI(); atualizarBadge(); loadPerfil(); }
+async function sair(){ lsSet("mb_perfil","null"); PERFIL_OK=false; if(sb){ try{ await sb.auth.signOut(); }catch(e){} } SESSAO=null; PERFIL={plano:"gratis",trial_ini:null,trial_usado:false,nome:null}; CESTA_EANS=new Set(); HIST_CACHE={}; setFavMercados([]); atualizarContaUI(); atualizarBadge(); loadPerfil(); }
 
 /* ------- onboarding de personalização (aparece 1x, logo após CRIAR a conta) -------
    Deixa a pessoa escolher os mercados que usa; viram favoritos (destaque na comparação
@@ -3080,7 +3104,7 @@ function seloFav(m){ return ehFav(m)?` <span class="fav-star" title="Seu mercado
 /* embrulha o conteúdo real (borrado) com o cadeado + CTA de desbloquear */
 function bloqueado(inner,titulo,sub){
   const virgem=!estaLogado() || (!trialJaUsado() && plano()!=="assinante");
-  const cta=acessoPremium()?"Ver agora":virgem?`Liberar grátis por ${trialDiasOferta()} dias`:"Assine e desbloqueie";
+  const cta=(acessoPremium()||planoIncerto())?"Ver agora":virgem?`Liberar grátis por ${trialDiasOferta()} dias`:"Assine e desbloqueie";
   const solo=!String(inner||"").trim();
   return `<div class="paywall${solo?" pw-solo":""}">
     ${solo?"":`<div class="pw-blur" inert>${inner}</div>`}
@@ -3089,7 +3113,7 @@ function bloqueado(inner,titulo,sub){
       <div class="pw-tit">${titulo}</div>
       ${sub?`<div class="pw-sub">${sub}</div>`:""}
       <button class="pw-cta" type="button" onclick="abrirCadeado(event,this)">${ic("crown")} ${cta}</button>
-      ${acessoPremium()?"":virgem?`<div class="pw-fine">${trialDiasOferta()} dias grátis · sem cartão · cancele quando quiser</div>`:`<div class="pw-fine">a partir de ${PRECO_MENSAL}/mês</div>`}
+      ${(acessoPremium()||planoIncerto())?"":virgem?`<div class="pw-fine">${trialDiasOferta()} dias grátis · sem cartão · cancele quando quiser</div>`:`<div class="pw-fine">a partir de ${PRECO_MENSAL}/mês</div>`}
     </div>
   </div>`;
 }
@@ -3739,6 +3763,7 @@ $("#btnCesta").addEventListener("click",loadCesta);
     try{ const {data}=await sb.auth.getSession(); SESSAO=data.session||null; if(SESSAO) await carregarPerfil(); }catch(e){}
     oauthRetorno = lsGet("mb_oauth_pending","")==="1"; if(oauthRetorno) lsSet("mb_oauth_pending","");
     sb.auth.onAuthStateChange((_ev,sess)=>{ SESSAO=sess||null; atualizarContaUI(); if(sess) talvezVincularIndicacao();
+      if(sess && !PERFIL_OK) perfilDeNovo(300);
       if(_ev==="SIGNED_IN"){ registrarAcesso(); copiarConsentConta(); } });   // entrou agora: o acesso do dia ganha o "quem"; a escolha de cookies vai pra conta
     if(SESSAO){ talvezVincularIndicacao(); copiarConsentConta(); }   // sessão já ativa (ou volta do Google) com código pendente
   }

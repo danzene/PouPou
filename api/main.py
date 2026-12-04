@@ -32,7 +32,7 @@ from dotenv import load_dotenv
 from fastapi import Body, FastAPI, Header, HTTPException, Request, Response
 from fastapi.concurrency import run_in_threadpool
 from fastapi.middleware.gzip import GZipMiddleware
-from fastapi.responses import FileResponse, HTMLResponse
+from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse
 
 from analise import normalizar
 from analise.ranking import _unaccent, buscar_com_tipos
@@ -45,6 +45,26 @@ LOGOS_DIR = RAIZ / "front" / "logos"
 
 app = FastAPI(title="Comparador de Preços — RM Campinas", version="0.5")
 app.add_middleware(GZipMiddleware, minimum_size=1000)   # fora da Vercel ninguém garante a compressão
+
+
+class _SemWww:
+    """www.poupouapp.com.br manda pro endereço principal (a Vercel fazia isso; o login é por endereço)."""
+
+    def __init__(self, app):
+        self.app = app
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] == "http":
+            host = dict(scope["headers"]).get(b"host", b"").decode("latin-1")
+            if host.lower() == "www.poupouapp.com.br":
+                q = scope.get("query_string", b"").decode("latin-1")
+                # um "/" só no começo: "//outro.site" viraria endereço de fora
+                url = "https://poupouapp.com.br/" + scope["path"].lstrip("/") + (f"?{q}" if q else "")
+                return await RedirectResponse(url, status_code=308)(scope, receive, send)
+        await self.app(scope, receive, send)
+
+
+app.add_middleware(_SemWww)
 
 
 # ===================== COLETA NA NUVEM (Pague Menos, IP no Brasil) =====================

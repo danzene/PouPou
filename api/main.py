@@ -594,7 +594,10 @@ def _valida_assinatura_mp(x_signature: str | None, x_request_id: str | None,
     if not (ts and v1):
         return False
     try:
-        if abs(time.time() - int(ts)) > _MP_TOLERANCIA_TS:
+        quando = int(ts)
+        if quando > 10 ** 11:   # o MP manda em segundos ou em milissegundos
+            quando //= 1000
+        if abs(time.time() - quando) > _MP_TOLERANCIA_TS:
             return False
     except ValueError:
         return False

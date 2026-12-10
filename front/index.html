@@ -629,6 +629,8 @@
   .switch input:checked + .track{ background:var(--green); } .switch input:checked + .track + .knob{ transform:translateX(20px); }
   /* meus mercados */
   .mkt-pick{ display:grid; gap:8px; }
+  .pf-cep{ margin:2px 0 12px; } .pf-cep .onb-cep-msg{ margin-top:6px; }
+  .pf-cep-reg{ margin-top:8px; height:34px; padding:0 12px; border:1.5px solid var(--green); border-radius:var(--r-btn); background:transparent; color:var(--green-dark); font-weight:700; font-size:12.5px; cursor:pointer; }
   .mkt-row{ display:flex; align-items:center; gap:11px; background:var(--surface); border:1px solid var(--line); border-radius:var(--r-btn); padding:9px 11px; }
   .mkt-row.on{ border-color:color-mix(in srgb,var(--green) 42%, var(--line)); background:color-mix(in srgb,var(--green-light) 55%, var(--surface)); }
   .mkt-row .grip{ color:var(--faint); cursor:grab; display:flex; } .mkt-row .grip svg{ width:18px; height:18px; }
@@ -2997,7 +2999,7 @@ function traduzErroAuth(m){
   if(m.includes("rate limit")||m.includes("too many")||m.includes("seconds")) return "Muitas tentativas. Espere um minutinho.";
   return "Não deu pra entrar agora. Tente de novo.";
 }
-async function sair(){ lsSet("mb_perfil","null"); PERFIL_OK=false; if(sb){ try{ await sb.auth.signOut(); }catch(e){} } SESSAO=null; PERFIL={plano:"gratis",trial_ini:null,trial_usado:false,nome:null}; CESTA_EANS=new Set(); HIST_CACHE={}; setFavMercados([]); atualizarContaUI(); atualizarBadge(); loadPerfil(); }
+async function sair(){ lsSet("mb_perfil","null"); try{ localStorage.removeItem("mb_cep"); }catch(e){} PERFIL_OK=false; if(sb){ try{ await sb.auth.signOut(); }catch(e){} } SESSAO=null; PERFIL={plano:"gratis",trial_ini:null,trial_usado:false,nome:null}; CESTA_EANS=new Set(); HIST_CACHE={}; setFavMercados([]); atualizarContaUI(); atualizarBadge(); loadPerfil(); }
 
 /* ------- onboarding de personalização (aparece 1x, logo após CRIAR a conta) -------
    Deixa a pessoa escolher os mercados que usa; viram favoritos (destaque na comparação
@@ -3050,6 +3052,7 @@ async function onbBuscarCep(){
     const d=await fetch(`${API}/cep/${cep}`).then(r=>r.json());
     if(!d.ok){ msg.textContent=d.erro||"Não achei esse CEP."; msg.className="onb-cep-msg err"; return; }
     const loc=`📍 ${d.bairro?d.bairro+", ":""}${d.cidade}-${d.uf}`;
+    salvarMeuCep(cep,d);
     if(d.coberto&&d.mercados.length){
       _onbSel=new Set(d.mercados); onbSyncTiles();
       msg.textContent=`${loc} · marquei ${d.mercados.length} mercado${d.mercados.length>1?"s":""} da sua região ⭐ (ajuste se quiser)`;
@@ -3250,6 +3253,7 @@ function loadPerfil(secao, manterPlanos){
   // ---------- Meus mercados (preferência de compra) ----------
   const meus=`<div class="pf2-sec">
       <div class="pf2-sec-h"><h4>Meus mercados</h4><p>Escolha seus mercados favoritos pra priorizar nas comparações.</p></div>
+      ${renderPfCep()}
       <div class="mkt-pick" id="mktPick">${renderMeusMercados()}</div></div>`;
 
   // ---------- Preferências (só o que existe de verdade) ----------
@@ -3683,6 +3687,49 @@ async function admSetPlano(uid, plano){
 async function admToggleMercado(slug, ativo){
   try{ const r=await fetchAuth(`${API}/admin/mercado/${slug}/ativo`,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({ativo})});
     toast(r.ok?(ativo?"Mercado ativado ✓":"Mercado desativado ✓"):"Erro"); }catch(e){ toast("Erro"); }
+}
+/* ------- Meu CEP (perfil): trocar quando quiser. Fica só neste aparelho (não vai pro servidor). ------- */
+const CEP_KEY="mb_cep";
+function meuCep(){ try{ const o=JSON.parse(lsGet(CEP_KEY,"null")); return (o&&/^\d{8}$/.test(o.cep||""))?o:null; }catch(e){ return null; } }
+function fmtCep(c){ return c?c.slice(0,5)+"-"+c.slice(5):""; }
+function cepLocal(o){ return o?`📍 ${o.bairro?o.bairro+", ":""}${o.cidade}-${o.uf}`:""; }
+function salvarMeuCep(cep,d){ lsSet(CEP_KEY,JSON.stringify({cep,cidade:d.cidade||"",uf:d.uf||"",bairro:d.bairro||"",regiao:d.regiao||null,mercados:d.mercados||[]})); }
+function cepMsgTexto(o){
+  if(!o) return {t:"Coloque seu CEP pra gente saber sua região.",c:""};
+  if(o.mercados&&o.mercados.length) return {t:`${cepLocal(o)} · ${o.regiao||"região atendida"}`,c:"ok"};
+  return {t:`${cepLocal(o)}. Por enquanto os preços do PouPou são da Região de Campinas.`,c:""};
+}
+function renderPfCep(){
+  const o=meuCep(), m=cepMsgTexto(o);
+  const reg=(o&&o.mercados&&o.mercados.length)?`<button type="button" class="pf-cep-reg" onclick="pfCepMarcar()">Marcar os ${o.mercados.length} mercados dessa região</button>`:"";
+  return `<div class="pf-cep onb-cep" id="pfCep">
+      <div class="onb-cep-row">
+        <input id="pfCepIn" name="cep" type="text" inputmode="numeric" autocomplete="postal-code" aria-label="Meu CEP" maxlength="9" placeholder="Seu CEP (ex.: 13010-000)" value="${fmtCep(o&&o.cep)}" oninput="onbCepMask(this)" onkeydown="if(event.key==='Enter'){event.preventDefault();pfSalvarCep()}">
+        <button type="button" class="onb-cep-btn" onclick="pfSalvarCep()">${o?"Trocar CEP":"Salvar CEP"}</button>
+      </div>
+      <div id="pfCepMsg" class="onb-cep-msg ${m.c}" role="status">${esc(m.t)}</div>${reg}
+    </div>`;
+}
+async function pfSalvarCep(){
+  const el=$("#pfCepIn"), msg=$("#pfCepMsg"), cep=(el&&el.value||"").replace(/\D/g,"");
+  if(!msg) return;
+  if(cep.length!==8){ msg.textContent="Digite os 8 números do CEP."; msg.className="onb-cep-msg err"; return; }
+  msg.textContent="Buscando sua região…"; msg.className="onb-cep-msg";
+  try{
+    const d=await fetch(`${API}/cep/${cep}`).then(r=>r.json());
+    if(!d.ok){ msg.textContent=d.erro||"Não achei esse CEP."; msg.className="onb-cep-msg err"; return; }
+    salvarMeuCep(cep,d);
+    const box=$("#pfCep"); if(box) box.outerHTML=renderPfCep();
+    toast("CEP salvo ✓");
+  }catch(e){ msg.textContent="Erro ao buscar o CEP. Tente de novo."; msg.className="onb-cep-msg err"; }
+}
+function pfCepMarcar(){
+  const o=meuCep(); if(!o||!o.mercados||!o.mercados.length) return;
+  const ok=new Set(MERCADOS.map(m=>m.slug)), favs=favMercados();
+  o.mercados.forEach(s=>{ if(ok.has(s)&&!favs.includes(s)) favs.push(s); });
+  setFavMercados(favs); salvarFavoritos();
+  const el=$("#mktPick"); if(el) el.innerHTML=renderMeusMercados();
+  toast("Mercados da região marcados ⭐");
 }
 function renderMeusMercados(){
   const favs=favMercados();

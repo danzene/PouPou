@@ -1,0 +1,434 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<script>(function(){try{var t=localStorage.getItem("mb-theme");if(t)document.documentElement.dataset.theme=t;}catch(e){}})();</script>
+<title>Parceiros PouPou — ganhe dinheiro indicando</title>
+<meta name="description" content="Divulgue o PouPou e ganhe R$ 15 por cliente que assinar: R$ 7 no 1º pagamento, R$ 4 no 2º e R$ 4 no 3º. Pix a cada 15 dias.">
+<meta name="theme-color" content="#0fa968">
+<link rel="icon" href="/icons/icon-v2-192.png">
+<link rel="apple-touch-icon" href="/icons/icon-v2-180.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,700;12..96,800&family=Hanken+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#f5f7f6; --surface:#fff; --surface-2:#eef4ef; --ink:#14201a; --mut:#5b6b63; --line:#e1e8e4;
+    --green:#0fa968; --green-press:#0b8f57; --green-dark:#0a7247; --green-light:#e7f5ed; --on-green:#fff;
+    --yellow:#f4b942; --yellow-soft:#fff5dc; --red:#d64535; --red-soft:#fdeceA; --blue-soft:#e8f0ff; --blue:#1f4fb8;
+    --disp:"Bricolage Grotesque",system-ui,sans-serif; --body:"Hanken Grotesk",system-ui,sans-serif;
+    --r:16px; --sh:0 1px 2px rgba(16,32,26,.04),0 8px 24px -12px rgba(16,32,26,.12);
+  }
+  @media (prefers-color-scheme: dark){ :root:not([data-theme="light"]){
+    --bg:#0b1310; --surface:#121c17; --surface-2:#1d2721; --ink:#e8f0eb; --mut:#9db0a6; --line:#22322a;
+    --green:#39c78b; --green-press:#2fb87e; --green-dark:#66d9a4; --green-light:#122c20; --on-green:#04140d;
+    --yellow-soft:#2c2410; --red:#ff7c6d; --red-soft:#3a221f; --blue-soft:#1b2b4d; --blue:#a9c4ff; } }
+  :root[data-theme="dark"]{
+    --bg:#0b1310; --surface:#121c17; --surface-2:#1d2721; --ink:#e8f0eb; --mut:#9db0a6; --line:#22322a;
+    --green:#39c78b; --green-press:#2fb87e; --green-dark:#66d9a4; --green-light:#122c20; --on-green:#04140d;
+    --yellow-soft:#2c2410; --red:#ff7c6d; --red-soft:#3a221f; --blue-soft:#1b2b4d; --blue:#a9c4ff; }
+  *{ box-sizing:border-box; }
+  html{ background:var(--bg); }
+  body{ margin:0; font-family:var(--body); color:var(--ink); background:var(--bg); font-size:16px; line-height:1.5; -webkit-font-smoothing:antialiased; }
+  a{ color:var(--green-dark); }
+  .wrap{ max-width:720px; margin:0 auto; padding:0 18px 60px; }
+  header.topo{ display:flex; align-items:center; justify-content:space-between; gap:12px; padding:14px 18px; max-width:720px; margin:0 auto; }
+  .marca{ display:flex; align-items:center; gap:9px; text-decoration:none; color:var(--ink); font-family:var(--disp); font-weight:800; font-size:20px; }
+  .marca img{ width:32px; height:32px; border-radius:9px; }
+  .marca small{ font-family:var(--body); font-weight:700; font-size:12px; color:var(--green-dark); background:var(--green-light); padding:3px 9px; border-radius:99px; }
+  .sair{ background:none; border:0; color:var(--mut); font:inherit; font-size:14px; cursor:pointer; text-decoration:underline; }
+  h1,h2,h3{ font-family:var(--disp); letter-spacing:-.02em; line-height:1.15; margin:0; }
+  .hero{ background:linear-gradient(150deg,#0b8f57,#0fa968 55%,#36c07f); color:#fff; border-radius:22px; padding:26px 22px; margin-top:6px; position:relative; overflow:hidden; }
+  .hero:after{ content:""; position:absolute; right:-60px; top:-60px; width:200px; height:200px; border-radius:50%; background:rgba(255,255,255,.08); }
+  .hero .eb{ display:inline-block; font-weight:700; font-size:13px; background:rgba(255,255,255,.18); padding:4px 11px; border-radius:99px; }
+  .hero h1{ font-size:30px; margin:12px 0 8px; }
+  .hero p{ margin:0; opacity:.95; font-size:17px; }
+  .hero .total{ display:flex; align-items:baseline; gap:8px; margin:16px 0 4px; }
+  .hero .total b{ font-family:var(--disp); font-size:46px; line-height:1; }
+  .valores{ display:grid; grid-template-columns:repeat(3,1fr); gap:8px; margin-top:14px; }
+  .valores div{ background:rgba(255,255,255,.16); border-radius:13px; padding:10px 8px; text-align:center; }
+  .valores b{ display:block; font-family:var(--disp); font-size:24px; }
+  .valores span{ font-size:12.5px; opacity:.95; }
+  .btn{ display:inline-flex; align-items:center; justify-content:center; gap:8px; width:100%; border:0; border-radius:13px; padding:15px 18px; font:inherit; font-weight:700; font-size:17px; cursor:pointer; background:var(--green); color:var(--on-green); text-decoration:none; }
+  .btn:active{ background:var(--green-press); }
+  .btn.amarelo{ background:var(--yellow); color:#2b2100; }
+  .btn.claro{ background:var(--surface); color:var(--ink); border:1.5px solid var(--line); }
+  .btn.zap{ background:#1fa855; color:#fff; }
+  .btn.sm{ width:auto; padding:9px 14px; font-size:14px; border-radius:10px; }
+  .btn[disabled]{ opacity:.6; cursor:default; }
+  .hero .btn{ margin-top:18px; }
+  .sec{ margin-top:30px; }
+  .sec>h2{ font-size:22px; margin-bottom:12px; }
+  .card{ background:var(--surface); border:1px solid var(--line); border-radius:var(--r); padding:18px; box-shadow:var(--sh); }
+  .passos{ display:grid; gap:10px; counter-reset:p; }
+  .passos li{ list-style:none; display:flex; gap:12px; align-items:flex-start; background:var(--surface); border:1px solid var(--line); border-radius:14px; padding:14px; }
+  .passos li:before{ counter-increment:p; content:counter(p); flex:0 0 32px; height:32px; border-radius:50%; background:var(--green-light); color:var(--green-dark); font-family:var(--disp); font-weight:800; display:grid; place-items:center; }
+  .passos{ padding:0; margin:0; }
+  .passos b{ display:block; }
+  .passos small{ color:var(--mut); font-size:14.5px; }
+  .sim .linha{ display:flex; align-items:center; gap:12px; margin:6px 0 14px; }
+  .sim input[type=range]{ flex:1; accent-color:var(--green); height:28px; }
+  .sim .n{ font-family:var(--disp); font-weight:800; font-size:26px; min-width:44px; text-align:right; }
+  table{ width:100%; border-collapse:collapse; font-size:15px; }
+  th,td{ text-align:left; padding:9px 6px; border-bottom:1px solid var(--line); }
+  th{ color:var(--mut); font-weight:600; font-size:13px; }
+  td.v{ text-align:right; font-weight:700; white-space:nowrap; }
+  .nota{ color:var(--mut); font-size:14px; margin:10px 0 0; }
+  .faq details{ background:var(--surface); border:1px solid var(--line); border-radius:13px; padding:13px 15px; margin-bottom:8px; }
+  .faq summary{ font-weight:700; cursor:pointer; }
+  .faq p{ margin:8px 0 0; color:var(--mut); }
+  label{ display:block; font-weight:700; font-size:14.5px; margin:14px 0 6px; }
+  label small{ font-weight:500; color:var(--mut); }
+  input[type=text],input[type=email],input[type=password],select{ width:100%; font:inherit; font-size:17px; padding:13px 14px; border:1.5px solid var(--line); border-radius:12px; background:var(--surface); color:var(--ink); }
+  input:focus,select:focus{ outline:2px solid var(--green); outline-offset:1px; }
+  .check{ display:flex; gap:10px; align-items:flex-start; font-weight:500; margin-top:16px; }
+  .check input{ width:22px; height:22px; margin-top:2px; accent-color:var(--green); flex:0 0 auto; }
+  .erro{ color:var(--red); font-weight:600; font-size:14.5px; min-height:20px; margin-top:10px; }
+  .ok-msg{ color:var(--green-dark); font-weight:600; }
+  .hidden{ display:none !important; }
+  .ou{ display:flex; align-items:center; gap:10px; color:var(--mut); font-size:13px; margin:16px 0; }
+  .ou:before,.ou:after{ content:""; flex:1; height:1px; background:var(--line); }
+  .g{ display:inline-block; width:20px; height:20px; }
+  /* painel */
+  .ola{ margin:6px 0 14px; }
+  .ola h1{ font-size:26px; }
+  .ola p{ margin:4px 0 0; color:var(--mut); }
+  .faixa{ border-radius:13px; padding:12px 14px; font-weight:600; margin-bottom:12px; }
+  .faixa.aviso{ background:var(--yellow-soft); }
+  .faixa.ruim{ background:var(--red-soft); color:var(--red); }
+  .faixa.info{ background:var(--blue-soft); color:var(--blue); }
+  .qrbox{ display:grid; grid-template-columns:150px 1fr; gap:16px; align-items:center; }
+  .qrbox img{ width:150px; height:150px; background:#fff; border-radius:12px; padding:6px; border:1px solid var(--line); }
+  .link{ display:flex; gap:8px; margin:10px 0; }
+  .link input{ font-size:14px; padding:10px 12px; }
+  .acoes{ display:grid; gap:8px; }
+  .kpis{ display:grid; grid-template-columns:repeat(2,1fr); gap:10px; }
+  .kpi{ background:var(--surface); border:1px solid var(--line); border-radius:14px; padding:13px 14px; }
+  .kpi span{ color:var(--mut); font-size:13.5px; font-weight:600; }
+  .kpi b{ display:block; font-family:var(--disp); font-size:26px; margin-top:2px; }
+  .kpi small{ color:var(--mut); font-size:12.5px; }
+  .kpi.destaque{ background:var(--green); color:var(--on-green); border:0; }
+  .kpi.destaque span,.kpi.destaque small{ color:inherit; opacity:.9; }
+  .st{ display:inline-block; font-size:12px; font-weight:700; padding:2px 8px; border-radius:99px; white-space:nowrap; }
+  .st.aguardando{ background:var(--yellow-soft); }
+  .st.liberado,.st.em_repasse{ background:var(--blue-soft); color:var(--blue); }
+  .st.paga,.st.pago{ background:var(--green-light); color:var(--green-dark); }
+  .st.retida,.st.estornada,.st.cancelada,.st.desconto{ background:var(--red-soft); color:var(--red); }
+  td small{ display:block; color:var(--mut); font-size:12.5px; }
+  .regras h3{ font-size:17px; margin:18px 0 6px; }
+  .regras ul{ margin:0; padding-left:20px; }
+  .regras li{ margin:4px 0; }
+  .regras .ver{ color:var(--mut); font-size:13px; }
+  footer{ color:var(--mut); font-size:13px; text-align:center; margin-top:40px; }
+  @media (max-width:420px){ .hero h1{ font-size:26px; } .qrbox{ grid-template-columns:1fr; justify-items:center; text-align:center; } }
+</style>
+</head>
+<body>
+<header class="topo">
+  <a class="marca" href="/"><img src="/icons/icon-v2-192.png" alt="">PouPou <small>Parceiros</small></a>
+  <button class="sair hidden" id="btnSair" type="button" onclick="sair()">Sair</button>
+</header>
+<div class="wrap">
+
+  <!-- ================= APRESENTAÇÃO ================= -->
+  <section id="vApresenta">
+    <div class="hero">
+      <span class="eb">💸 Programa de Parceiros</span>
+      <h1>Ganhe dinheiro indicando o PouPou</h1>
+      <p>Você mostra o seu QR Code, a pessoa assina, e você recebe por Pix.</p>
+      <div class="total"><b data-v="total">R$ 15</b><span>por cliente que assinar</span></div>
+      <div class="valores">
+        <div><b data-v="v1">R$ 7</b><span>no 1º pagamento</span></div>
+        <div><b data-v="v2">R$ 4</b><span>no 2º pagamento</span></div>
+        <div><b data-v="v3">R$ 4</b><span>no 3º pagamento</span></div>
+      </div>
+      <button class="btn amarelo" type="button" onclick="quero()">Quero ser parceiro</button>
+    </div>
+    <p class="faixa ruim hidden" id="campanhaOff" style="margin-top:12px">O programa não está aceitando parceiros novos agora. Volte em breve.</p>
+
+    <div class="sec">
+      <h2>Como funciona</h2>
+      <ol class="passos">
+        <li><span><b>Cadastre-se grátis</b><small>Com a sua conta do PouPou e o seu CPF, que também é a sua chave Pix. Não precisa ser assinante.</small></span></li>
+        <li><span><b>Divulgue o seu QR Code e o seu link</b><small>Cole no baú da moto, no capacete, mostre no celular ou mande no WhatsApp. Quem entra pelo seu link ganha <b style="display:inline" data-v="trial">7 dias</b> grátis para testar.</small></span></li>
+        <li><span><b>Ganhe por cada cliente que assinar</b><small><span data-v="v1">R$ 7</span> no 1º pagamento, <span data-v="v2">R$ 4</span> no 2º e <span data-v="v3">R$ 4</span> no 3º. Se ele assinar o plano anual, você ganha os <span data-v="total">R$ 15</span> de uma vez.</small></span></li>
+        <li><span><b>Receba por Pix a cada 15 dias</b><small>Nos dias 5 e 20 de cada mês, a partir de <span data-v="minimo">R$ 10</span>. Cada pagamento é liberado <span data-v="espera">7 dias</span> depois, se o cliente não pedir o dinheiro de volta.</small></span></li>
+      </ol>
+    </div>
+
+    <div class="sec sim">
+      <h2>Quanto você pode ganhar</h2>
+      <div class="card">
+        <label for="simN" style="margin-top:0">Clientes novos que assinam por mês</label>
+        <div class="linha"><input id="simN" type="range" min="1" max="60" value="10" oninput="simular()"><span class="n" id="simNv">10</span></div>
+        <table><thead><tr><th>Mês</th><th>Clientes pagando</th><th style="text-align:right">Você recebe</th></tr></thead><tbody id="simT"></tbody></table>
+        <p class="nota">A conta supõe que todo mundo continua pagando. A partir do 4º mês, o valor para de subir, porque cada cliente rende os 3 primeiros pagamentos. Quanto mais gente você indicar por mês, mais você ganha. Não há limite.</p>
+      </div>
+    </div>
+
+    <div class="sec faq">
+      <h2>Dúvidas comuns</h2>
+      <details><summary>Preciso pagar alguma coisa?</summary><p>Não. Ser parceiro é grátis e você não precisa ser assinante.</p></details>
+      <details><summary>Quando eu recebo?</summary><p>Todo dia 5 e dia 20, por Pix, sempre na chave Pix do seu próprio CPF. Cada pagamento de cliente é liberado 7 dias depois, que é o prazo que ele tem para desistir. Se o seu saldo for menor que <span data-v="minimo">R$ 10</span>, ele passa para a próxima data.</p></details>
+      <details><summary>O cliente precisa digitar algum código?</summary><p>Não. Ele só precisa entrar pelo seu link ou QR Code e criar a conta. O sistema guarda que foi você quem indicou.</p></details>
+      <details><summary>E se o cliente cancelar?</summary><p>Você fica com o que já ganhou dos pagamentos que ele fez. Os próximos só entram se ele voltar a pagar.</p></details>
+      <details><summary>Posso indicar a mim mesmo ou a minha família?</summary><p>Você não pode indicar a si mesmo (a sua conta, o seu CPF ou o seu cartão). Família e amigos podem, desde que cada um pague com o próprio cartão ou Pix.</p></details>
+    </div>
+    <div class="sec"><button class="btn" type="button" onclick="quero()">Quero ser parceiro</button></div>
+  </section>
+
+  <!-- ================= ENTRAR ================= -->
+  <section id="vEntrar" class="hidden">
+    <div class="ola"><h1>Entre na sua conta</h1><p>Use a mesma conta do app PouPou. Se ainda não tem, crie agora: é grátis.</p></div>
+    <div class="card">
+      <button class="btn claro" type="button" onclick="entrarGoogle()"><svg class="g" viewBox="0 0 48 48"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-7.9l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C36.9 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/></svg>Entrar com o Google</button>
+      <div class="ou">ou com e-mail</div>
+      <form onsubmit="return entrarEmail(event)">
+        <label for="eEmail">E-mail</label><input id="eEmail" type="email" autocomplete="email" required>
+        <label for="eSenha">Senha</label><input id="eSenha" type="password" autocomplete="current-password" minlength="6" required>
+        <div class="erro" id="eErro" role="alert"></div>
+        <button class="btn" type="submit" id="eBtn">Entrar</button>
+        <p class="nota">Ainda não tem conta com e-mail? <a href="#" onclick="return criarConta()">Criar conta</a></p>
+      </form>
+    </div>
+  </section>
+
+  <!-- ================= CADASTRO ================= -->
+  <section id="vCadastro" class="hidden">
+    <div class="ola"><h1>Seu cadastro de parceiro</h1><p>Precisamos destes dados só para pagar você por Pix e evitar fraude.</p></div>
+    <form class="card" onsubmit="return cadastrar(event)">
+      <label for="cNome">Nome completo <small>(igual ao do banco)</small></label>
+      <input id="cNome" type="text" autocomplete="name" required maxlength="120">
+      <label for="cCpf">CPF</label>
+      <input id="cCpf" type="text" inputmode="numeric" autocomplete="off" placeholder="000.000.000-00" required oninput="mascaraCpf(this)">
+      <p class="nota" style="margin-top:6px">💸 O Pix vai <b>sempre para a chave CPF</b> que você escreveu acima. Por segurança, não aceitamos outra chave. Confira se o seu CPF está cadastrado como chave Pix no seu banco.</p>
+      <label class="check"><input id="cAceito" type="checkbox"><span>Li e aceito as <a href="#regras" onclick="verRegras()">regras do Programa de Parceiros</a>.</span></label>
+      <div class="erro" id="cErro" role="alert"></div>
+      <button class="btn" type="submit" id="cBtn">Quero ser parceiro</button>
+      <p class="nota">O Pix vai sempre para o seu CPF, no seu nome. Ninguém consegue desviar o seu dinheiro para outra chave.</p>
+    </form>
+  </section>
+
+  <!-- ================= PAINEL ================= -->
+  <section id="vPainel" class="hidden">
+    <div class="ola"><h1 id="pOla">Olá!</h1><p id="pDesde"></p></div>
+    <div id="pFaixas"></div>
+    <div class="card">
+      <div class="qrbox">
+        <img id="pQr" alt="QR Code do seu link">
+        <div>
+          <h3 style="font-size:19px">Seu QR Code e seu link</h3>
+          <p class="nota" style="margin-top:4px">Quem entrar por aqui fica marcado como seu cliente e ganha <span data-v="trial">7 dias</span> grátis.</p>
+          <div class="link"><input id="pLink" type="text" readonly onclick="this.select()" aria-label="Seu link"><button class="btn sm" type="button" onclick="copiar()">Copiar</button></div>
+        </div>
+      </div>
+      <div class="acoes">
+        <button class="btn zap" type="button" onclick="zap()">Enviar no WhatsApp</button>
+        <a class="btn claro" id="pQrBaixar" download>Baixar o QR Code para imprimir</a>
+      </div>
+    </div>
+
+    <div class="sec">
+      <h2>Seu dinheiro</h2>
+      <div class="kpis">
+        <div class="kpi destaque"><span>Próximo Pix</span><b id="kProx">R$ 0,00</b><small id="kProxD"></small></div>
+        <div class="kpi"><span>Liberando</span><b id="kLib">R$ 0,00</b><small>esperando os 7 dias</small></div>
+        <div class="kpi"><span>Já recebido</span><b id="kPago">R$ 0,00</b><small id="kPagoD">por Pix</small></div>
+        <div class="kpi"><span>Em análise</span><b id="kRet">R$ 0,00</b><small>conferindo com a equipe</small></div>
+      </div>
+    </div>
+
+    <div class="sec">
+      <h2>Seus clientes</h2>
+      <div class="kpis">
+        <div class="kpi"><span>Pagando</span><b id="kCPag">0</b><small>assinantes ativos</small></div>
+        <div class="kpi"><span>Testando</span><b id="kCTes">0</b><small>no teste grátis</small></div>
+        <div class="kpi"><span>Só cadastrou</span><b id="kCCad">0</b><small>ainda não assinou</small></div>
+        <div class="kpi"><span>Pararam</span><b id="kCPar">0</b><small>pagaram e cancelaram</small></div>
+      </div>
+      <p class="nota">Por privacidade, os clientes aparecem só como números.</p>
+    </div>
+
+    <div class="sec">
+      <h2>Comissões</h2>
+      <div class="card" style="padding:6px 12px"><table><thead><tr><th>Cliente</th><th>Situação</th><th style="text-align:right">Valor</th></tr></thead><tbody id="tCom"></tbody></table></div>
+    </div>
+
+    <div class="sec">
+      <h2>Pix recebidos</h2>
+      <div class="card" style="padding:6px 12px"><table><thead><tr><th>Data</th><th>Situação</th><th style="text-align:right">Valor</th></tr></thead><tbody id="tRep"></tbody></table></div>
+    </div>
+
+    <div class="sec">
+      <h2>Sua chave Pix</h2>
+      <div class="card">
+        <p style="margin:0">Pix para <b id="pPixNome"></b> · <span id="pPix"></span></p>
+        <p class="nota" style="margin:8px 0 0">Por segurança, o Pix vai sempre para a chave CPF do seu cadastro e não dá para trocar. Se o seu CPF ainda não é chave Pix, cadastre no app do seu banco.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= REGRAS ================= -->
+  <section class="sec regras" id="regras">
+    <details class="card" id="regrasBox"><summary style="cursor:pointer"><h2 style="display:inline;font-size:20px">Regras do Programa de Parceiros</h2></summary>
+      <p class="ver">Versão 2026-12-v1 · valem a partir do seu cadastro</p>
+      <h3>1. Quem pode participar</h3>
+      <ul><li>Pessoas com 18 anos ou mais, com conta no PouPou, CPF próprio cadastrado como chave Pix.</li><li>Cada pessoa pode ter um cadastro só. Um CPF não pode estar em mais de uma conta.</li><li>Ser parceiro é grátis e não exige ser assinante.</li></ul>
+      <h3>2. Quanto você ganha</h3>
+      <ul><li>Você ganha por cliente <b>novo</b> que criar a conta pelo seu link ou QR Code e pagar o PouPou+.</li><li><b data-v="v1">R$ 7</b> no 1º pagamento, <b data-v="v2">R$ 4</b> no 2º e <b data-v="v3">R$ 4</b> no 3º pagamento do mesmo cliente. Depois do 3º, aquele cliente não gera mais comissão.</li><li>Se o cliente assinar o plano anual, você ganha os <b data-v="total">R$ 15</b> de uma vez.</li><li>Vale o link pelo qual o cliente criou a conta. Ele não pode trocar de parceiro depois.</li><li>Não há limite de clientes nem de ganho.</li></ul>
+      <h3>3. O que não gera comissão</h3>
+      <ul><li>Indicar a si mesmo: a sua própria conta, o seu CPF ou o seu cartão.</li><li>Cliente que já tinha sido assinante do PouPou antes de entrar pelo seu link.</li><li>Contas falsas ou repetidas, ou a mesma pessoa ou o mesmo cartão pagando por várias contas.</li><li>Pagamento que o cliente pediu de volta (desistência em 7 dias) ou contestou no cartão.</li><li>Pagamento feito quando o programa estava desligado para indicações novas (veja o item 8).</li></ul>
+      <h3>4. Quando o dinheiro é liberado</h3>
+      <ul><li>Cada comissão é liberada <b data-v="espera">7 dias</b> depois do pagamento do cliente, que é o prazo que ele tem para desistir da compra.</li><li>Comissões que parecerem irregulares ficam <b>em análise</b> até a equipe conferir. Elas podem ser liberadas ou canceladas, sempre com o motivo no seu painel.</li></ul>
+      <h3>5. Quando você recebe</h3>
+      <ul><li>Por Pix, nos dias <b>5 e 20</b> de cada mês. Se cair em fim de semana ou feriado, o Pix sai no próximo dia útil.</li><li>Só para saldos a partir de <b data-v="minimo">R$ 10</b>. Valor menor passa para a próxima data, sem perder nada.</li><li>O Pix vai <b>sempre para a chave CPF do seu cadastro</b>, no seu nome. Não aceitamos outra chave (telefone, e-mail ou aleatória) e não dá para trocar. Isso protege você caso alguém entre na sua conta.</li><li>Se o seu CPF não for chave Pix ou o nome não bater, o Pix fica guardado até você resolver no seu banco. Você não perde nada.</li></ul>
+      <h3>6. Estorno depois do Pix</h3>
+      <ul><li>Se um cliente pedir o dinheiro de volta ou contestar o cartão depois de você já ter recebido a comissão, o valor é <b>descontado do seu próximo Pix</b>.</li></ul>
+      <h3>7. Como divulgar</h3>
+      <ul><li>Pode: adesivo com o QR Code, mostrar no celular, mandar para conhecidos, postar nas suas redes.</li><li>Não pode: mandar mensagem em massa para quem não conhece (spam), prometer o que o app não faz, dizer que é funcionário do PouPou, ou criar anúncios pagos usando o nome PouPou.</li><li>O PouPou não paga despesas com divulgação, como adesivos ou impressão.</li></ul>
+      <h3>8. Mudanças e fim do programa</h3>
+      <ul><li>O PouPou pode mudar os valores ou encerrar o programa, avisando no seu painel.</li><li>O que você já ganhou é pago normalmente: pagamentos feitos antes da mudança seguem a regra antiga.</li><li>Com o programa desligado, cadastros novos pelo seu link não geram comissão. Os clientes que já são seus continuam rendendo até completar os 3 pagamentos.</li></ul>
+      <h3>9. Bloqueio</h3>
+      <ul><li>Se houver fraude ou desrespeito a estas regras, o cadastro pode ser bloqueado. Comissões das indicações irregulares são canceladas. O motivo aparece no seu painel.</li><li>Se discordar, escreva para poupouaplicativo@gmail.com.</li></ul>
+      <h3>10. Outras informações</h3>
+      <ul><li>Ser parceiro não cria vínculo de emprego com o PouPou. Você divulga quando e como quiser.</li><li>O que você recebe é renda sua. Se precisar declarar no Imposto de Renda, isso fica com você.</li><li>Usamos o seu nome e CPF só para pagar você e evitar fraude, como explicado na <a href="/privacidade">Política de Privacidade</a>. Os seus clientes aparecem para você só como números.</li><li>Dúvidas: poupouaplicativo@gmail.com. PouPou, Daniel Justino de Brito (MEI), CNPJ 32.293.577/0001-25.</li></ul>
+    </details>
+  </section>
+
+  <footer><a href="/">Abrir o app PouPou</a> · <a href="/termos">Termos</a> · <a href="/privacidade">Privacidade</a></footer>
+</div>
+
+<script src="/vendor/supabase.js"></script>
+<script>
+const SUPABASE_URL="https://ijtnozcomqzxfaidurso.supabase.co";
+const SUPABASE_ANON="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImlqdG5vemNvbXF6eGZhaWR1cnNvIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODY2NzY2MTAsImV4cCI6MjEwMjI1MjYxMH0.9Hl9d2fK0yiD7WAaMZZfRuqAJeJ5F8skGIpWNkpfl9o";
+const sb=(window.supabase)?window.supabase.createClient(SUPABASE_URL,SUPABASE_ANON,{auth:{persistSession:true,autoRefreshToken:true}}):null;
+const TERMOS="2026-12-v1";
+let INFO=null, EU=null, TOKEN=null;
+const $=s=>document.querySelector(s);
+const esc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const brl=v=>(Number(v)||0).toLocaleString("pt-BR",{style:"currency",currency:"BRL"});
+const brl0=v=>{ const n=Number(v)||0; return Number.isInteger(n)?"R$ "+n:brl(n); };
+const FUSO={timeZone:"America/Sao_Paulo"};
+const dataBR=iso=>iso?new Date(iso.length===10?iso+"T12:00:00-03:00":iso).toLocaleDateString("pt-BR",{day:"2-digit",month:"2-digit",...FUSO}):"—";
+const lsSet=(k,v)=>{ try{ v?localStorage.setItem(k,v):localStorage.removeItem(k); }catch(e){} };
+function mostra(id){ for(const v of ["vApresenta","vEntrar","vCadastro","vPainel"]) $("#"+v).classList.toggle("hidden",v!==id); window.scrollTo({top:0}); }
+async function api(path,opts){ opts=opts||{}; opts.headers=Object.assign({"Content-Type":"application/json"},opts.headers||{},TOKEN?{Authorization:"Bearer "+TOKEN}:{}); return fetch(path,opts); }
+async function token(){ if(window.__TOKEN_TESTE) return window.__TOKEN_TESTE; if(!sb) return null; try{ const {data}=await sb.auth.getSession(); return data.session?data.session.access_token:null; }catch(e){ return null; } }
+
+function preencherValores(){
+  const i=INFO; if(!i) return;
+  const v=i.valores||[7,4,4];
+  document.querySelectorAll("[data-v]").forEach(el=>{ const k=el.dataset.v;
+    el.textContent=k==="v1"?brl0(v[0]):k==="v2"?brl0(v[1]):k==="v3"?brl0(v[2]):k==="total"?brl0(i.total_por_cliente)
+      :k==="minimo"?brl0(i.minimo):k==="espera"?`${i.dias_espera} dias`:k==="trial"?`${i.trial_indicado_dias} dias`:el.textContent; });
+  $("#campanhaOff").classList.toggle("hidden",!!i.ativo);
+  simular();
+}
+function simular(){
+  const n=+$("#simN").value, v=(INFO&&INFO.valores)||[7,4,4]; $("#simNv").textContent=n;
+  let h=""; for(let m=1;m<=6;m++){ const pag=n*Math.min(m,99), ganho=n*(v[0]+(m>=2?v[1]:0)+(m>=3?v[2]:0));
+    h+=`<tr><td>${m}º mês</td><td>${pag}</td><td class="v">${brl(ganho)}</td></tr>`; }
+  $("#simT").innerHTML=h;
+}
+
+async function quero(){
+  if(INFO && !INFO.ativo){ $("#campanhaOff").classList.remove("hidden"); $("#campanhaOff").scrollIntoView({behavior:"smooth",block:"center"}); return; }
+  TOKEN=await token();
+  if(!TOKEN){ mostra("vEntrar"); return; }
+  await carregar(true);
+}
+function entrarGoogle(){
+  lsSet("mb_volta","/parceiros|"+Date.now());   // se o Google voltar para o app, o app manda de volta para cá
+  sb.auth.signInWithOAuth({provider:"google",options:{redirectTo:location.origin+"/parceiros"}});
+}
+let criando=false;
+function criarConta(){ criando=!criando; $("#eBtn").textContent=criando?"Criar conta":"Entrar"; $("#eSenha").autocomplete=criando?"new-password":"current-password"; return false; }
+async function entrarEmail(ev){ ev.preventDefault();
+  const email=$("#eEmail").value.trim(), senha=$("#eSenha").value, b=$("#eBtn"), err=$("#eErro"); err.textContent=""; b.disabled=true;
+  try{
+    const r=criando?await sb.auth.signUp({email,password:senha,options:{data:{nome:email.split("@")[0]}}}):await sb.auth.signInWithPassword({email,password:senha});
+    if(r.error||!r.data.session){ err.textContent=criando?(r.error?"Não deu para criar a conta. Confira o e-mail e use uma senha com 6 letras ou mais.":"Conta criada. Confira o seu e-mail para confirmar e depois entre."):"E-mail ou senha incorretos."; b.disabled=false; return false; }
+    TOKEN=r.data.session.access_token; await carregar(true);
+  }catch(e){ err.textContent="Erro ao entrar. Tente de novo."; }
+  b.disabled=false; return false;
+}
+async function sair(){ try{ await sb.auth.signOut(); }catch(e){} TOKEN=null; EU=null; $("#btnSair").classList.add("hidden"); mostra("vApresenta"); }
+
+async function carregar(querCadastrar){
+  if(!TOKEN) TOKEN=await token();
+  if(!TOKEN){ mostra("vApresenta"); return; }
+  $("#btnSair").classList.remove("hidden");
+  const r=await api("/parceiros/eu");
+  if(r.status===401){ TOKEN=null; mostra("vEntrar"); return; }
+  if(!r.ok){ mostra("vApresenta"); return; }
+  EU=await r.json();
+  if(EU.parceiro){ desenharPainel(); mostra("vPainel"); }
+  else if(querCadastrar){ mostra("vCadastro"); }
+  else mostra("vApresenta");
+}
+
+function mascaraCpf(el){ let d=el.value.replace(/\D/g,"").slice(0,11);
+  el.value=d.replace(/(\d{3})(\d)/,"$1.$2").replace(/(\d{3})(\d)/,"$1.$2").replace(/(\d{3})(\d{1,2})$/,"$1-$2"); }
+function verRegras(){ $("#regrasBox").open=true; }
+async function cadastrar(ev){ ev.preventDefault();
+  const err=$("#cErro"), b=$("#cBtn"); err.textContent="";
+  if(!$("#cAceito").checked){ err.textContent="Para entrar, leia e marque que aceita as regras."; return false; }
+  b.disabled=true; b.textContent="Enviando…";
+  try{
+    const r=await api("/parceiros/cadastro",{method:"POST",body:JSON.stringify({nome:$("#cNome").value,cpf:$("#cCpf").value,
+      aceito:true,termos_versao:TERMOS})});
+    const d=await r.json().catch(()=>({}));
+    if(!r.ok){ err.textContent=d.detail||"Não deu para cadastrar. Tente de novo."; }
+    else{ await carregar(false); }
+  }catch(e){ err.textContent="Sem conexão. Tente de novo."; }
+  b.disabled=false; b.textContent="Quero ser parceiro"; return false;
+}
+
+const NOME_ST={aguardando:"Liberando",liberado:"Liberado",retida:"Em análise",em_repasse:"No próximo Pix",paga:"Paga",estornada:"Estornada",cancelada:"Não conta",desconto:"Desconto",a_pagar:"Saindo",pago:"Pago"};
+function desenharPainel(){
+  const e=EU, p=e.parceiro, s=e.saldo, c=e.clientes, agora=Date.now();
+  $("#pOla").textContent=`Olá, ${p.nome.split(" ")[0]}!`;
+  $("#pDesde").textContent=`Parceiro desde ${dataBR(p.desde)} · seu código: ${p.codigo}`;
+  let f="";
+  if(p.status==="bloqueado") f+=`<div class="faixa ruim">Seu cadastro está bloqueado.${p.motivo_status?" Motivo: "+esc(p.motivo_status):""} Fale com poupouaplicativo@gmail.com.</div>`;
+  if(p.status==="em_analise") f+=`<div class="faixa aviso">Seu cadastro está em análise.${p.motivo_status?" "+esc(p.motivo_status):""} As comissões ficam guardadas enquanto isso.</div>`;
+  if(p.pix_segurado_ate) f+=`<div class="faixa info">Você trocou a chave Pix. Por segurança, o próximo Pix sai depois de ${dataBR(p.pix_segurado_ate)}.</div>`;
+  if(!e.regras.campanha_ativa) f+=`<div class="faixa aviso">O programa está pausado para indicações novas. Os seus clientes atuais continuam rendendo normalmente.</div>`;
+  $("#pFaixas").innerHTML=f;
+  $("#pLink").value=e.link; $("#pQr").src=e.qr; $("#pQrBaixar").href=e.qr; $("#pQrBaixar").setAttribute("download",`poupou-qr-${p.codigo}.svg`);
+  const pp=e.proximo_pix;
+  $("#kProx").textContent=brl(Math.max(0,pp.valor));
+  $("#kProxD").textContent=pp.vai_receber?`no dia ${dataBR(pp.data)}`:(pp.valor<0?`desconto de estorno de ${brl(-pp.valor)} a compensar`:`a partir de ${brl(pp.minimo)} · próxima data ${dataBR(pp.data)}`);
+  $("#kLib").textContent=brl(s.a_liberar+s.em_repasse*0); $("#kPago").textContent=brl(s.pago); $("#kRet").textContent=brl(s.retido);
+  $("#kPagoD").textContent=s.em_repasse>0?`+ ${brl(s.em_repasse)} saindo no próximo Pix`:"por Pix";
+  $("#kCPag").textContent=c.pagando; $("#kCTes").textContent=c.testando; $("#kCCad").textContent=c.so_cadastro; $("#kCPar").textContent=c.pararam;
+  $("#tCom").innerHTML=e.comissoes.length?e.comissoes.map(k=>{
+    let st=k.status; if(st==="aguardando"&&new Date(k.libera_em).getTime()<=agora) st="liberado";
+    if(k.tipo==="desconto") st="desconto";
+    const quando=st==="aguardando"?`libera em ${dataBR(k.libera_em)}`:`pago pelo cliente em ${dataBR(k.pago_em)}`;
+    const mot=(["retida","cancelada","estornada","desconto"].includes(st)&&k.motivo)?`<small>${esc(k.motivo)}</small>`:"";
+    return `<tr><td>${k.cliente?"Cliente "+k.cliente:"—"}<small>${k.tipo==="desconto"?"estorno":k.pagamento+" pagamento"} · ${quando}</small></td><td><span class="st ${st}">${NOME_ST[st]||st}</span>${mot}</td><td class="v">${brl(k.valor)}</td></tr>`;
+  }).join(""):`<tr><td colspan="3" class="nota">Ainda não há comissões. Quando um cliente seu pagar, ela aparece aqui.</td></tr>`;
+  $("#tRep").innerHTML=e.repasses.length?e.repasses.map(r=>`<tr><td>${dataBR(r.pago_em||r.fechamento)}<small>${r.qtd} comissão(ões)</small></td><td><span class="st ${r.status}">${NOME_ST[r.status]||r.status}</span></td><td class="v">${brl(r.valor)}</td></tr>`).join("")
+    :`<tr><td colspan="3" class="nota">Nenhum Pix ainda. Eles saem nos dias 5 e 20.</td></tr>`;
+  $("#pPixNome").textContent=p.nome; $("#pPix").textContent=`chave CPF ${p.pix}`;
+}
+async function copiar(){ const t=$("#pLink").value; try{ await navigator.clipboard.writeText(t); }catch(e){ $("#pLink").select(); document.execCommand("copy"); }
+  const b=document.querySelector(".link .btn"); b.textContent="Copiado!"; setTimeout(()=>b.textContent="Copiar",1800); }
+function zap(){ const dias=(INFO&&INFO.trial_indicado_dias)||7;
+  const t=`Conhece o PouPou? Ele compara o preço do mercado em Campinas e mostra onde sua compra sai mais barata. Entra pelo meu link e ganha ${dias} dias grátis: ${EU.link}`;
+  window.open("https://wa.me/?text="+encodeURIComponent(t),"_blank","noopener"); }
+(async function iniciar(){
+  try{ INFO=await (await fetch("/parceiros/info")).json(); }catch(e){}
+  preencherValores();
+  if(location.hash==="#regras") verRegras();
+  TOKEN=await token();
+  if(TOKEN){ lsSet("mb_volta",""); await carregar(new URLSearchParams(location.search).has("cadastro")); }
+  if(sb) sb.auth.onAuthStateChange((ev,sess)=>{ if(ev==="SIGNED_IN"&&sess&&!EU){ TOKEN=sess.access_token; lsSet("mb_volta",""); carregar(true); } });
+})();
+</script>
+</body>
+</html>

@@ -917,6 +917,21 @@ def garantir_funil(conn) -> None:
                 f"ADD COLUMN IF NOT EXISTS {c} {COLS_FUNIL_A3[c]}" for c in faltam))
 
 
+PARCEIROS_SQL = Path(__file__).resolve().parent.parent / "supabase" / "parceiros.sql"
+
+
+def garantir_parceiros(conn) -> None:
+    """Tabelas do Programa de Parceiros (supabase/parceiros.sql). Só Postgres e só na publicação
+    (ddl_liberado). Só cria tabelas NOVAS; confere antes pra não rodar DDL a cada partida."""
+    if not isinstance(conn, _PgConn) or not ddl_liberado():
+        return
+    if conn.execute("SELECT to_regclass('public.parceiro_log') AS t").fetchone()["t"] is not None:
+        return
+    with conn._c.transaction():   # tudo junto: tabelas + RLS + REVOKE
+        conn.execute("SET LOCAL lock_timeout = '5s'")
+        conn._c.execute(PARCEIROS_SQL.read_text(encoding="utf-8"))
+
+
 # ---------------------------------------------------------------------------
 # Painel /gestao: o que as pessoas buscam (termo + quantos resultados vieram, 1 linha por
 # termo por dia — sem quem buscou) e a saúde de cada mercado por dia (o checar_saude.py

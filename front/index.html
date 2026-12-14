@@ -698,6 +698,8 @@
   .pf2-row:hover .pf2-row-ch{ color:var(--green); }
   .pf2-rows .modo-teste{ margin-top:0; border:none; border-top:1px solid var(--line); border-radius:0; background:none; padding:12px 2px; }
   /* Indique e ganhe — card HERO chamativo (gradiente verde fixo, texto branco, pop nos 2 temas) */
+  .pf2-parceiro{ display:block; margin:-4px 2px 18px; font-size:14px; color:var(--mut); text-decoration:none; }
+  .pf2-parceiro b{ color:var(--green-dark); text-decoration:underline; }
   .pf2-ref-hero{ position:relative; overflow:hidden; border-radius:var(--r-card); padding:20px; color:#fff;
     background:linear-gradient(135deg,#0a7247 0%,#0fa968 55%,#16b974 100%);
     box-shadow:0 12px 34px -14px rgba(15,169,104,.6); }
@@ -3317,7 +3319,7 @@ function loadPerfil(secao, manterPlanos){
     `<a class="pf2-ajuda" href="/ajuda">O app não abre ou travou? Veja a ajuda</a>${linksLegais()}</div>`;
 
   saida.innerHTML=`<div class="pf2">${head}
-      <div class="pf2-grid"><div class="pf2-main">${plus}${indica}${meus}${prefs}</div>${resumo}</div>
+      <div class="pf2-grid"><div class="pf2-main">${plus}${indica}<a class="pf2-parceiro" href="/parceiros">💸 Quer ganhar dinheiro divulgando o PouPou? <b>Seja parceiro</b></a>${meus}${prefs}</div>${resumo}</div>
       ${sair}</div>`;
   carregarResumoPerfil();
   carregarIndicacao();
@@ -3807,7 +3809,11 @@ $("#btnCesta").addEventListener("click",loadCesta);
   // restaura a sessão salva (login persiste entre visitas) e carrega o perfil/plano da conta
   let oauthRetorno=false;
   if(sb){
-    try{ const {data}=await sb.auth.getSession(); SESSAO=data.session||null; if(SESSAO) await carregarPerfil(); }catch(e){}
+    try{ const {data}=await sb.auth.getSession(); SESSAO=data.session||null;
+      // entrou pelo Google na página de Parceiros e o login voltou para cá: devolve para /parceiros
+      const volta=lsGet("mb_volta",""); if(volta) lsSet("mb_volta","");
+      if(SESSAO && /^\/parceiros\|\d+$/.test(volta) && Date.now()-(+volta.split("|")[1])<15*60*1000){ location.replace("/parceiros"); return; }
+      if(SESSAO) await carregarPerfil(); }catch(e){}
     oauthRetorno = lsGet("mb_oauth_pending","")==="1"; if(oauthRetorno) lsSet("mb_oauth_pending","");
     sb.auth.onAuthStateChange((_ev,sess)=>{ SESSAO=sess||null; atualizarContaUI(); if(sess) talvezVincularIndicacao();
       if(sess && !PERFIL_OK) perfilDeNovo(300);

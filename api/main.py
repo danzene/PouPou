@@ -37,6 +37,7 @@ from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse
 from analise import normalizar
 from analise.ranking import _unaccent, buscar_com_tipos
 from db import database
+from api import parceiros
 
 load_dotenv()
 RAIZ = Path(__file__).resolve().parent.parent
@@ -1147,6 +1148,8 @@ def _processar_indicacao(conn, uid) -> None:
             (uid,))
         if getattr(cur, "rowcount", 0) != 1:
             return
+        if parceiros.veio_de_parceiro(conn, uid):
+            return   # veio pelo link de um PARCEIRO: ele ganha em dinheiro (api/parceiros.py), não em meses
         # padrinho existe? (e não é auto-indicação)
         pad = conn.execute(
             "SELECT id FROM profiles WHERE ref_code = ?", (codigo_padrinho,)).fetchone()
@@ -1191,6 +1194,10 @@ try:
         database.garantir_funil(_boot)
     except Exception as _funil_err:  # noqa: BLE001
         logging.getLogger("api").warning("boot: funil não preparado, seguindo mesmo assim: %s", _funil_err)
+    try:   # Programa de Parceiros: tabelas novas, só na publicação (ddl_liberado)
+        database.garantir_parceiros(_boot)
+    except Exception as _parc_err:  # noqa: BLE001
+        logging.getLogger("api").warning("boot: parceiros não preparado, seguindo mesmo assim: %s", _parc_err)
     _boot.close()
 except Exception as _boot_err:  # noqa: BLE001
     logging.getLogger("api").warning("boot: init do banco falhou, seguindo mesmo assim: %s", _boot_err)
@@ -2807,7 +2814,20 @@ def _proc_payment(payment_id) -> None:
                                           mp_assinatura_id=md.get("preapproval_id") if assinatura else None)
             if novo:
                 _processar_indicacao(conn, uid)
+                # Programa de Parceiros: comissão de quem indicou (nunca levanta erro)
+                parceiros.registrar_pagamento(conn, uid, chave, pay.get("transaction_amount"), plano_id, pay,
+                                              pay.get("date_approved"))
             _avisa_compra(conn, compra)   # A3: Meta/Google depois do commit, só com aceite; nunca levanta erro
+        finally:
+            conn.close()
+    elif status in ("refunded", "charged_back") and uid:
+        # dinheiro devolvido ou contestado: só o Programa de Parceiros reage (o plano segue como está)
+        chave = str(pay.get("id") or payment_id)
+        conn = _conn()
+        try:
+            if _registra_evento(conn, chave, "payment", status, uid, plano_id,
+                                pay.get("transaction_amount"), pay):
+                parceiros.registrar_estorno(conn, chave, status)
         finally:
             conn.close()
 
@@ -2843,6 +2863,11 @@ def _proc_authorized_payment(ap_id) -> None:
             _avisa_compra(conn, compra)   # A3: Meta/Google depois do commit, só com aceite; nunca levanta erro
             if novo:
                 _processar_indicacao(conn, uid)
+                # Programa de Parceiros: precisa do pagamento completo (cartão/pagador) pro anti-fraude
+                _cod, pag = _mp_get_cod(f"/v1/payments/{chave}")
+                parceiros.registrar_pagamento(conn, uid, chave, ap.get("transaction_amount"), plano_id,
+                                              pag if _cod == 200 else ap,
+                                              (pag or {}).get("date_approved") if _cod == 200 else None)
             elif pre_id:
                 # a cobrança já entrou pelo aviso "payment" (não estende de novo). Se a conta ficou
                 # como Pix ('approved') e a assinatura segue ATIVA no MP, marca como recorrente
@@ -3618,9 +3643,11 @@ def indicacao_entrar(body: dict = Body(...), authorization: str | None = Header(
         if not pad or pad["id"] == uid:
             raise HTTPException(status_code=400, detail="Código de indicação inválido")
         # grava só se ainda estiver vazio (idempotente sob corrida)
-        conn.execute(
+        cur = conn.execute(
             "UPDATE profiles SET indicado_por = ? WHERE id = ? AND indicado_por IS NULL",
             (code, uid))
+        if getattr(cur, "rowcount", 0) == 1:
+            parceiros.vincular(conn, uid, code)   # se o código é de um parceiro, grava o vínculo (nunca levanta erro)
         return {"ok": True}
     finally:
         conn.close()
@@ -3735,3 +3762,11 @@ def versao_app():
     """Versão atual do app (o celular compara com a da página aberta e oferece atualizar)."""
     return Response(content=json.dumps({"versao": _front_versao()[1]}), media_type="application/json",
                     headers={"Cache-Control": "no-store"})
+
+
+# ===================== PROGRAMA DE PARCEIROS (api/parceiros.py) =====================
+parceiros.configurar(conn=lambda: _conn(), uid=_uid_do_header, email=_email_do_header, admin=_admin_uid,
+                     ref_code=_gerar_ref_code, push=_enviar_push, site=PUBLIC_BASE_URL, raiz=RAIZ,
+                     trial_indicado=TRIAL_DIAS_INDICADO,
+                     preco_mensal=PLANOS["mensal"]["valor"], preco_anual=PLANOS["anual"]["valor"])
+app.include_router(parceiros.router)

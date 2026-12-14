@@ -148,6 +148,17 @@
   .leg{ display:flex; gap:14px; flex-wrap:wrap; font-size:12.5px; color:var(--mut); margin-top:10px; padding:0 2px; }
   .leg i{ display:inline-block; width:10px; height:10px; border-radius:3px; margin-right:5px; vertical-align:-1px; }
 
+  /* parceiros */
+  .pc-cfg{ display:grid; grid-template-columns:repeat(auto-fit,minmax(120px,1fr)); gap:10px; padding:15px; align-items:end; }
+  .pc-cfg label{ font-size:12.5px; color:var(--mut); font-weight:600; display:block; margin-bottom:4px; }
+  .pc-cfg input{ width:100%; height:40px; border:1px solid var(--line-2); border-radius:10px; padding:0 10px; font:inherit; background:var(--surface); color:var(--ink); }
+  .pc-acoes{ display:flex; gap:6px; flex-wrap:wrap; justify-content:flex-end; margin-top:6px; }
+  .pc-topo{ display:flex; gap:10px; align-items:center; justify-content:space-between; flex-wrap:wrap; }
+  .pc-pix{ font-family:ui-monospace,Consolas,monospace; font-size:13px; }
+  .pc-dados{ display:grid; grid-template-columns:repeat(auto-fit,minmax(200px,1fr)); gap:4px 18px; padding:15px; font-size:14px; }
+  .pc-dados span{ color:var(--mut); font-size:12.5px; display:block; }
+  .it .tx small.mot{ color:var(--red); }
+
   /* listas */
   .lst{ display:flex; flex-direction:column; }
   .it{ display:flex; align-items:center; gap:12px; padding:12px 15px; border-top:1px solid var(--line); min-width:0; }
@@ -329,6 +340,7 @@ const IC={
   lua:'<path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/>',
   sol:'<circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M4.6 4.6l1.4 1.4M18 18l1.4 1.4M2.5 12h2M19.5 12h2M4.6 19.4L6 18M18 6l1.4-1.4"/>',
   anuncios:'<path d="M3 10.5v3A1.5 1.5 0 0 0 4.5 15H7l6 4.5v-15L7 9H4.5A1.5 1.5 0 0 0 3 10.5z"/><path d="M16.5 9a4 4 0 0 1 0 6"/><path d="M19 6.5a7.5 7.5 0 0 1 0 11"/>',
+  parceiros:'<circle cx="7" cy="17.5" r="3"/><circle cx="18" cy="17.5" r="3"/><path d="M10 17.5h5l-2.5-7H9"/><path d="M12.5 10.5H16l2 7"/><path d="M14 6.5h3"/>',
   presente:'<rect x="3.5" y="8.5" width="17" height="4" rx="1"/><path d="M5 12.5V21h14v-8.5M12 8.5V21"/><path d="M12 8.5C10 4 6.5 5 7.5 7.5c.6 1.3 4.5 1 4.5 1s3.9.3 4.5-1C17.5 5 14 4 12 8.5z"/>',
 };
 const ic=(n)=>`<span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24">${IC[n]||""}</svg></span>`;
@@ -352,7 +364,7 @@ function trocarTema(){
 function toast(m){ let t=$(".toast"); if(!t){ t=document.createElement("div"); t.className="toast"; t.setAttribute("role","status"); document.body.appendChild(t); } t.textContent=m; t.classList.add("show"); clearTimeout(t._t); t._t=setTimeout(()=>t.classList.remove("show"),2800); }
 function relTempo(iso){ if(!iso) return "—"; const d=(Date.now()-new Date(iso).getTime())/1000; if(d<60) return "agora"; if(d<3600) return Math.round(d/60)+" min"; if(d<86400) return Math.round(d/3600)+"h"; return Math.round(d/86400)+" dias"; }
 const FUSO={timeZone:"America/Sao_Paulo"};
-const dataBR=iso=>iso?new Date(iso).toLocaleDateString("pt-BR",{day:"2-digit",month:"2-digit",...FUSO}):"—";
+const dataBR=iso=>iso?new Date(String(iso).length===10?iso+"T12:00:00-03:00":iso).toLocaleDateString("pt-BR",{day:"2-digit",month:"2-digit",...FUSO}):"—";
 const hora=iso=>iso?new Date(iso).toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit",...FUSO}):"—";
 const diaCurto=d=>{ const [y,m,dd]=d.split("-"); return `${dd}/${m}`; };
 const MESES=["jan","fev","mar","abr","mai","jun","jul","ago","set","out","nov","dez"];
@@ -394,6 +406,7 @@ async function carregar(){
     getJ("/admin/indicacoes"), getJ("/admin/coleta/historico?dias=14"), getJ(`/admin/anuncios?semanas=${SEMANAS_ANUN}`)]);
   D={metricas:met||D.metricas, coleta:col, usuarios:usu, mercados:mkt, acessos:ace, dinheiro:din,
      buscas:bus, indicacoes:ind, historico:his, anuncios:anu, _primeira:false};
+  if(ABA==="parceiros"){ D.parceiros=await getJ("/admin/parceiros"); if(PARC_SEL) PARC_FICHA=await getJ(`/admin/parceiros/${PARC_SEL}`); }
   b.classList.remove("gira"); b.disabled=false;
   desenhar();
 }
@@ -420,14 +433,14 @@ function avisos(){
 }
 
 /* ---------- abas ---------- */
-const ABAS=[{id:"resumo",nome:"Resumo"},{id:"clientes",nome:"Clientes"},{id:"dinheiro",nome:"Dinheiro"},{id:"anuncios",nome:"Anúncios"},{id:"buscas",nome:"Buscas"},{id:"mercados",nome:"Mercados"}];
+const ABAS=[{id:"resumo",nome:"Resumo"},{id:"clientes",nome:"Clientes"},{id:"dinheiro",nome:"Dinheiro"},{id:"anuncios",nome:"Anúncios"},{id:"buscas",nome:"Buscas"},{id:"mercados",nome:"Mercados"},{id:"parceiros",nome:"Parceiros"}];
 function irAba(id){ ABA=id; lsSet("gestao_aba",id); history.replaceState(null,"","#"+id); desenhar(); window.scrollTo({top:0}); }
 function desenhar(){
   const av=avisos(), ruins=av.filter(a=>a.n==="bad").length;
   const bolMerc=av.filter(a=>a.aba==="mercados"&&a.n==="bad").length;
   $("#abas").innerHTML=ABAS.map(a=>{ const bol=a.id==="mercados"&&bolMerc?`<span class="bol">${bolMerc}</span>`:"";
     return `<button class="aba ${ABA===a.id?"on":""}" role="tab" aria-selected="${ABA===a.id}" type="button" onclick="irAba('${a.id}')">${ic(a.id)}${a.nome}${bol}</button>`; }).join("");
-  const f={resumo:telaResumo,clientes:telaClientes,dinheiro:telaDinheiro,anuncios:telaAnuncios,buscas:telaBuscas,mercados:telaMercados}[ABA];
+  const f={resumo:telaResumo,clientes:telaClientes,dinheiro:telaDinheiro,anuncios:telaAnuncios,buscas:telaBuscas,mercados:telaMercados,parceiros:telaParceiros}[ABA];
   $("#painel").innerHTML=f(av);
   if(ABA==="resumo"&&D.acessos&&D.acessos.serie&&D.acessos.serie.length) verDia(DIA_SEL||D.acessos.serie[D.acessos.serie.length-1].dia);
   if(ABA==="clientes"){ const i=$("#buscaCli"); if(i&&BUSCA_CLI){ i.value=BUSCA_CLI; } }
@@ -564,6 +577,155 @@ async function darDias(uid,dias,email){
   try{ const r=await api(`/admin/usuario/${uid}/dias`,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({dias})});
     const j=r.ok?await r.json():null;
     toast(j?`Pronto: PouPou+ até ${dataBR(j.plano_expira_em)}`:"Não deu certo. Tente de novo."); if(j) carregar(); }catch(e){ toast("Não deu certo. Tente de novo."); }
+}
+
+/* ===== PARCEIROS (programa de indicação com dinheiro) ===== */
+let PARC_SEL=null, PARC_FICHA=null, PARC_CARREGANDO=false;
+const ST_PARC={ativo:["v","ativo"],em_analise:["a","em análise"],bloqueado:["r","bloqueado"]};
+const ST_COM={aguardando:["a","liberando"],liberado:["v","liberada"],retida:["r","em análise"],em_repasse:["v","no Pix"],paga:["v","paga"],estornada:["r","estornada"],cancelada:["c","não conta"],desconto:["r","desconto"],a_pagar:["a","a pagar"],pago:["v","pago"],cancelado:["c","desfeito"]};
+const tgS=(m,st)=>{ const x=m[st]||["c",st]; return `<span class="tg ${x[0]}">${esc(x[1])}</span>`; };
+const TIPO_PIX={cpf:"CPF",telefone:"Telefone",email:"E-mail",aleatoria:"Aleatória"};
+const cpfFmt=c=>c&&c.length===11?`${c.slice(0,3)}.${c.slice(3,6)}.${c.slice(6,9)}-${c.slice(9)}`:(c||"—");
+async function carregarParceiros(){
+  if(PARC_CARREGANDO) return; PARC_CARREGANDO=true;
+  const r=await api("/admin/parceiros"); D.parceiros=r.ok?await r.json():{erro:r.status};
+  PARC_CARREGANDO=false; if(ABA==="parceiros") desenhar();
+}
+async function abrirParceiro(uid){ PARC_SEL=uid; PARC_FICHA=null; desenhar(); PARC_FICHA=await getJ(`/admin/parceiros/${uid}`); desenhar(); window.scrollTo({top:0}); }
+function fecharParceiro(){ PARC_SEL=null; PARC_FICHA=null; desenhar(); }
+async function postP(path,body,okMsg){
+  try{ const r=await api(path,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body||{})});
+    const j=await r.json().catch(()=>({}));
+    if(!r.ok){ toast(j.detail||"Não deu certo. Tente de novo."); return null; }
+    if(okMsg) toast(okMsg); await carregarParceiros(); if(PARC_SEL){ PARC_FICHA=await getJ(`/admin/parceiros/${PARC_SEL}`); desenhar(); }
+    return j; }catch(e){ toast("Não deu certo. Tente de novo."); return null; }
+}
+function telaParceiros(){
+  const d=D.parceiros;
+  if(d===undefined){ carregarParceiros(); return `<div class="estado">Carregando…</div>`; }
+  if(!d||d.erro) return `<div class="card vazio">${d&&d.erro===503?"O programa de parceiros ainda não está ligado no banco (as tabelas são criadas na publicação).":"Não consegui carregar os parceiros."}</div>`;
+  if(PARC_SEL) return fichaParceiro();
+  const c=d.cfg, t=d.totais, ativos=d.parceiros.filter(p=>p.status==="ativo").length;
+  const av=(d.alertas||[]).map(a=>`<button class="aviso ${a.n==="bad"?"bad":a.n==="warn"?"warn":"ok"}" type="button" onclick="abrirParceiro('${a.uid}')">${ic(a.n==="bad"?"alerta":"info")}<span class="tx">${esc(a.t)}<small>${esc(a.s)}</small></span><span class="ir">${ic("dir")}</span></button>`).join("");
+  const aPagar=(d.repasses||[]).filter(r=>r.status==="a_pagar"), feitos=(d.repasses||[]).filter(r=>r.status!=="a_pagar");
+  const totAPagar=aPagar.reduce((x,r)=>x+r.valor,0);
+  const linhaPix=r=>`<div class="it"><div class="tx"><b>${esc(r.nome)} · ${brl(r.valor)}</b>
+      <small>CPF ${cpfFmt(r.cpf)} · ${r.qtd} comissão(ões) · fechado em ${dataBR(r.fechamento)}</small>
+      <small>Pix ${TIPO_PIX[r.pix_tipo]||""}: <span class="pc-pix">${esc(r.pix_chave)}</span></small>
+      <small>Confira no app do banco: o nome de quem recebe tem que ser <b style="display:inline;font-size:inherit">${esc(r.nome)}</b>.</small></div>
+      <div class="dir"><div class="pc-acoes"><button class="btn ghost sm" type="button" onclick="copiarTxt('${esc(r.pix_chave)}')">Copiar chave</button>
+      <button class="btn sm" type="button" onclick="marcarPago(${r.id},'${esc(r.nome)}',${r.valor})">Marcar pago</button>
+      <button class="btn ghost sm" type="button" onclick="desfazerPix(${r.id})">Desfazer</button></div></div></div>`;
+  const linhaFeito=r=>`<div class="it"><div class="tx"><b>${esc(r.nome)}</b><small>${r.status==="pago"?`pago em ${dataBR(r.pago_em)} · código ${esc(r.codigo_pix||"—")}`:`fechado em ${dataBR(r.fechamento)}`}</small></div><div class="dir"><b class="num">${brl(r.valor)}</b>${tgS(ST_COM,r.status)}</div></div>`;
+  const lista=listaMais("parc",d.parceiros,p=>`<button class="it" type="button" style="width:100%;background:none;border-left:0;border-right:0;border-bottom:0;font:inherit;color:inherit;text-align:left;cursor:pointer" onclick="abrirParceiro('${p.uid}')">
+      <div class="tx"><b>${esc(p.nome)} ${tgS(ST_PARC,p.status)}${p.pix_segurado?`<span class="tg a">Pix segurado</span>`:""}</b><small>${esc(p.email||"—")} · código ${esc(p.codigo)} · ${p.indicados} indicado(s) · ${p.pagantes} pagaram</small></div>
+      <div class="dir"><b class="num">${brl(p.saldo.liberado)}</b>liberado · ${brl(p.saldo.pago)} pago</div></button>`,12);
+  return `
+    <div class="pc-topo"><h2 class="h2" style="margin:4px 2px 0">Programa de Parceiros <span class="m">R$ ${c.valores.join(" + R$ ")} por cliente · Pix dias 5 e 20</span></h2>
+      <button class="btn ${c.ativo?"ghost":""} sm" type="button" onclick="ligarCampanha(${!c.ativo})">${c.ativo?"Desligar a campanha":"Ligar a campanha"}</button></div>
+    ${c.ativo?"":`<div class="aviso warn" style="margin-top:10px">${ic("alerta")}<span class="tx">Campanha desligada<small>Ninguém novo entra e indicações novas não geram comissão. O que já foi conquistado continua sendo pago.</small></span></div>`}
+    <div class="kpis" style="margin-top:14px">
+      ${kpi("parceiros","Parceiros ativos",num(ativos),`${num(d.parceiros.length)} cadastrados`)}
+      ${kpi("dinheiro","Liberado para pagar",brl(t.liberado),`próximo Pix: ${dataBR(d.proximo_pix)}`)}
+      ${kpi("atualizar","Liberando",brl(t.a_liberar),`+ ${brl(t.retido)} em análise`)}
+      ${kpi("ok","Já pago",brl(t.pago),"desde o começo")}
+    </div>
+    ${av?`<h2 class="h2">Precisa de atenção</h2><div class="avisos">${av}</div>`:""}
+    <h2 class="h2">Pix da quinzena <span class="m">${aPagar.length?`${aPagar.length} Pix · ${brl(totAPagar)} para fazer`:"nada para pagar agora"}</span></h2>
+    <div class="card">${aPagar.length?`<div class="lst">${aPagar.map(linhaPix).join("")}</div>`:`<div class="vazio">Nos dias 5 e 20, toque em "Montar os Pix" para juntar as comissões liberadas.</div>`}
+      <div class="pc-acoes" style="padding:0 15px 15px"><button class="btn sm" type="button" onclick="montarPix()">Montar os Pix da quinzena</button>${aPagar.length?`<button class="btn ghost sm" type="button" onclick="baixarPlanilha()">Baixar planilha</button>`:""}</div></div>
+    ${feitos.length?`<h2 class="h2">Pix dos últimos 60 dias</h2><div class="card">${listaMais("pixfeitos",feitos,linhaFeito)}</div>`:""}
+    <h2 class="h2">Parceiros</h2>
+    <div class="card">${lista||`<div class="vazio">Ninguém se cadastrou ainda. O link para divulgar o programa é <b>poupouapp.com.br/parceiros</b>.</div>`}</div>
+    <h2 class="h2">Valores <span class="m">mudanças valem só para pagamentos novos</span></h2>
+    <div class="card"><div class="pc-cfg">
+      <div><label for="pv1">1º pagamento (R$)</label><input id="pv1" type="number" step="0.5" min="0" value="${c.valores[0]}"></div>
+      <div><label for="pv2">2º pagamento (R$)</label><input id="pv2" type="number" step="0.5" min="0" value="${c.valores[1]}"></div>
+      <div><label for="pv3">3º pagamento (R$)</label><input id="pv3" type="number" step="0.5" min="0" value="${c.valores[2]}"></div>
+      <div><label for="pdias">Dias de espera</label><input id="pdias" type="number" min="7" max="60" value="${c.dias_espera}"></div>
+      <div><label for="pmin">Pix mínimo (R$)</label><input id="pmin" type="number" step="1" min="0" value="${c.minimo}"></div>
+      <div><button class="btn sm" type="button" style="width:100%;height:40px" onclick="salvarValores()">Salvar valores</button></div>
+    </div></div>
+    <p class="aviso-info">Toda ação desta aba fica registrada na ficha do parceiro.</p>`;
+}
+function fichaParceiro(){
+  const f=PARC_FICHA;
+  if(!f) return `<button class="btn ghost sm" type="button" onclick="fecharParceiro()">← Voltar</button><div class="estado">Carregando…</div>`;
+  const p=f.parceiro, s=f.saldo, agora=Date.now();
+  const coms=listaMais("fcom",f.comissoes,k=>{ let st=k.status; if(st==="aguardando"&&new Date(k.libera_em).getTime()<=agora) st="liberado"; if(k.tipo==="desconto") st="desconto";
+    const qual=k.tipo==="desconto"?"desconto de estorno":(k.parcelas===3?"anual (1º ao 3º)":`${k.parcela_ini}º pagamento`);
+    const ac=["aguardando","retida"].includes(k.status)&&k.tipo==="comissao"?`<div class="pc-acoes">${k.status==="retida"?`<button class="btn sm" type="button" onclick="acaoCom(${k.id},'liberar')">Liberar</button>`:`<button class="btn ghost sm" type="button" onclick="acaoCom(${k.id},'reter')">Reter</button>`}<button class="btn ghost sm" type="button" onclick="acaoCom(${k.id},'cancelar')">Cancelar</button></div>`:"";
+    return `<div class="it"><div class="tx"><b>${esc(k.email||"—")}</b><small>${qual} · pago em ${dataBR(k.pago_em)} · libera ${dataBR(k.libera_em)} · MP ${esc(k.payment_id)}</small>${k.motivo?`<small class="mot">${esc(k.motivo)}</small>`:""}</div><div class="dir"><b class="num">${brl(k.valor)}</b>${tgS(ST_COM,st)}${ac}</div></div>`; },10);
+  const clis=listaMais("fcli",f.clientes,c=>`<div class="it"><div class="tx"><b>${esc(c.email||"—")}</b><small>chegou em ${dataBR(c.vinculado_em)}${c.expira?` · vale até ${dataBR(c.expira)}`:""}</small></div><div class="dir">${esc(nomePlano(c.plano))}</div></div>`,10);
+  const reps=listaMais("frep",f.repasses,r=>`<div class="it"><div class="tx"><b>${brl(r.valor)} · ${r.qtd} comissão(ões)</b><small>fechado em ${dataBR(r.fechamento)}${r.pago_em?` · pago em ${dataBR(r.pago_em)} · código ${esc(r.codigo_pix||"")}`:""}</small></div><div class="dir">${tgS(ST_COM,r.status)}</div></div>`);
+  const NOME_LOG={cadastro:"se cadastrou",troca_pix:"trocou a chave Pix",fechamento:"Pix montado",pix_pago:"Pix marcado como pago",pix_desfeito:"Pix desfeito",estorno:"estorno",status_ativo:"ativado",status_em_analise:"posto em análise",status_bloqueado:"bloqueado",comissao_reter:"comissão retida",comissao_liberar:"comissão liberada",comissao_cancelar:"comissão cancelada",comissao_retida:"comissão retida automaticamente",comissao_cancelada:"comissão cancelada automaticamente",vinculo_recusado:"indicação recusada"};
+  const logs=listaMais("flog",f.log,l=>{ const det=l.detalhe||{}; const tx=[det.motivo,det.valor!=null?brl(det.valor):null,det.codigo?`código ${det.codigo}`:null,det.de&&det.para&&typeof det.de==="string"?`${det.de} → ${det.para}`:null].filter(Boolean).join(" · ");
+    return `<div class="it"><div class="tx"><b>${esc(NOME_LOG[l.acao]||l.acao)}</b><small>${dataBR(l.quando)} às ${hora(l.quando)}${l.quem?` · por ${esc(l.quem)}`:" · automático"}${tx?` · ${esc(tx)}`:""}</small></div></div>`; },8);
+  return `<button class="btn ghost sm" type="button" onclick="fecharParceiro()">← Voltar para a lista</button>
+    <div class="pc-topo"><h2 class="h2">${esc(p.nome)} ${tgS(ST_PARC,p.status)}</h2>
+      <div class="pc-acoes">${p.status!=="ativo"?`<button class="btn sm" type="button" onclick="statusParc('ativo')">Ativar</button>`:""}${p.status!=="em_analise"?`<button class="btn ghost sm" type="button" onclick="statusParc('em_analise')">Pôr em análise</button>`:""}${p.status!=="bloqueado"?`<button class="btn ghost sm" type="button" onclick="statusParc('bloqueado')">Bloquear</button>`:""}</div></div>
+    ${p.motivo_status?`<div class="aviso warn">${ic("info")}<span class="tx">Motivo<small>${esc(p.motivo_status)}</small></span></div>`:""}
+    <div class="card pc-dados">
+      <div><span>E-mail da conta</span>${esc(p.email||"—")}</div><div><span>CPF</span>${cpfFmt(p.cpf)}</div>
+      <div><span>Chave Pix (${TIPO_PIX[p.pix_tipo]||""})</span><span class="pc-pix" style="color:var(--ink);font-size:13px">${esc(p.pix_chave)}</span></div>
+      <div><span>Código / link</span>${esc(p.codigo)}</div><div><span>Parceiro desde</span>${dataBR(p.desde)}</div>
+      <div><span>Aceitou as regras</span>${esc(p.termos)} em ${dataBR(p.aceitou_em)}</div>
+      ${p.pix_alterado_em?`<div><span>Trocou a chave Pix</span>${dataBR(p.pix_alterado_em)}</div>`:""}
+    </div>
+    <div class="kpis" style="margin-top:12px">
+      ${kpi("dinheiro","Liberado",brl(s.liberado),"entra no próximo Pix")}${kpi("atualizar","Liberando",brl(s.a_liberar),"nos 7 dias de espera")}
+      ${kpi("alerta","Em análise",brl(s.retido),"retido por você ou pelo sistema")}${kpi("ok","Já pago",brl(s.pago),s.em_repasse?`+ ${brl(s.em_repasse)} no Pix a fazer`:"")}
+    </div>
+    <h2 class="h2">Comissões <span class="m">${f.comissoes.length}</span></h2><div class="card">${coms||`<div class="vazio">Nenhuma comissão ainda.</div>`}</div>
+    <div class="grid2">
+      <div><h2 class="h2">Clientes que ele trouxe <span class="m">${f.clientes.length}</span></h2><div class="card">${clis||`<div class="vazio">Ninguém ainda.</div>`}</div></div>
+      <div><h2 class="h2">Pix</h2><div class="card">${reps||`<div class="vazio">Nenhum Pix ainda.</div>`}</div></div>
+    </div>
+    <h2 class="h2">Histórico</h2><div class="card">${logs||`<div class="vazio">Nada registrado.</div>`}</div>`;
+}
+async function ligarCampanha(on){
+  if(!confirm(on?"Ligar a campanha? Pessoas novas poderão se cadastrar e as indicações voltam a gerar comissão."
+    :"Desligar a campanha? Ninguém novo entra e indicações novas não geram comissão. O que já foi conquistado continua sendo pago.")) return;
+  postP("/admin/parceiros/config",{ativo:on},on?"Campanha ligada":"Campanha desligada");
+}
+function salvarValores(){
+  const v=[+$("#pv1").value,+$("#pv2").value,+$("#pv3").value], dias=+$("#pdias").value, min=+$("#pmin").value;
+  if(!confirm(`Salvar: R$ ${v.join(" + R$ ")} por cliente, espera de ${dias} dias e Pix mínimo de ${brl(min)}?\nVale só para pagamentos novos.`)) return;
+  postP("/admin/parceiros/config",{valores:v,dias_espera:dias,minimo:min},"Valores salvos");
+}
+async function montarPix(){
+  if(!confirm("Montar os Pix da quinzena? O sistema junta as comissões liberadas de cada parceiro ativo (a partir do mínimo).")) return;
+  const j=await postP("/admin/parceiros/fechamento",{});
+  if(j){ const pul=j.pulados.length?`\n\nFicaram para a próxima:\n${j.pulados.map(x=>`• ${x.nome}: ${x.motivo}`).join("\n")}`:"";
+    alert(j.criados.length?`${j.criados.length} Pix montado(s), total ${brl(j.total)}.${pul}`:`Nenhum Pix para montar agora.${pul}`); }
+}
+function marcarPago(id,nome,valor){
+  const cod=prompt(`Você já fez o Pix de ${brl(valor)} para ${nome}?\nCole aqui o código da transação (está no comprovante):`);
+  if(cod===null) return; postP(`/admin/parceiros/repasse/${id}/pago`,{codigo:cod},"Pix marcado como pago");
+}
+function desfazerPix(id){
+  const m=prompt("Desfazer este Pix? As comissões voltam a esperar o próximo fechamento.\nMotivo (opcional):"); if(m===null) return;
+  postP(`/admin/parceiros/repasse/${id}/cancelar`,{motivo:m},"Pix desfeito");
+}
+function statusParc(st){
+  const nome={ativo:"ativar",em_analise:"pôr em análise",bloqueado:"bloquear"}[st];
+  let mot=""; if(st!=="ativo"){ mot=prompt(`Motivo para ${nome} (o parceiro vê este texto):`); if(mot===null) return; }
+  else if(!confirm("Ativar este parceiro?")) return;
+  postP(`/admin/parceiros/${PARC_SEL}/status`,{status:st,motivo:mot},"Situação atualizada");
+}
+function acaoCom(id,acao){
+  let mot=""; if(acao!=="liberar"){ mot=prompt(acao==="reter"?"Motivo para reter (o parceiro vê):":"Motivo para cancelar (o parceiro vê):"); if(mot===null) return; }
+  else if(!confirm("Liberar esta comissão? Ela entra no próximo Pix.")) return;
+  postP(`/admin/parceiros/comissao/${id}`,{acao,motivo:mot},"Comissão atualizada");
+}
+async function copiarTxt(t){ try{ await navigator.clipboard.writeText(t); toast("Chave copiada"); }catch(e){ prompt("Copie a chave:",t); } }
+function baixarPlanilha(){
+  const rs=(D.parceiros.repasses||[]).filter(r=>r.status==="a_pagar");
+  const q=v=>`"${String(v==null?"":v).replace(/"/g,'""')}"`;
+  const linhas=[["Nome","CPF","Tipo da chave","Chave Pix","Valor","Comissões","Fechamento"].map(q).join(";"),
+    ...rs.map(r=>[r.nome,cpfFmt(r.cpf),TIPO_PIX[r.pix_tipo]||r.pix_tipo,r.pix_chave,String(r.valor.toFixed(2)).replace(".",","),r.qtd,dataBR(r.fechamento)].map(q).join(";"))];
+  const a=document.createElement("a"); a.href=URL.createObjectURL(new Blob(["﻿"+linhas.join("\r\n")],{type:"text/csv;charset=utf-8"}));
+  a.download=`pix-parceiros-${new Date().toISOString().slice(0,10)}.csv`; a.click(); setTimeout(()=>URL.revokeObjectURL(a.href),2000);
 }
 
 /* ===== DINHEIRO ===== */

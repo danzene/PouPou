@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <meta name="color-scheme" content="light dark" />
 <meta name="facebook-domain-verification" content="5j1bxr4uecrpm8wcjmll9esaqeb30l" />
-<script>(function(){try{var t=localStorage.getItem("mb-theme")||(matchMedia("(prefers-color-scheme:dark)").matches?"dark":"light");document.documentElement.dataset.theme=t;}catch(e){}try{var h=document.documentElement,q=location.search+location.hash;if(localStorage.getItem("sb-ijtnozcomqzxfaidurso-auth-token")||localStorage.getItem("mb_oauth_pending")==="1"||/[?&#](code|access_token)=/.test(q))h.dataset.conta="1";if(/[?&]ref=/.test(location.search)||localStorage.getItem("mb_ref"))h.dataset.indicado="1";}catch(e){}window.heroCtaClique=function(){window.__heroPend=1;};})();</script>
+<script>(function(){try{var t=localStorage.getItem("mb-theme")||(matchMedia("(prefers-color-scheme:dark)").matches?"dark":"light");document.documentElement.dataset.theme=t;}catch(e){}try{var z=localStorage.getItem("mb-sazonal");if(z)document.documentElement.dataset.sazonal=z;}catch(e){}try{var h=document.documentElement,q=location.search+location.hash;if(localStorage.getItem("sb-ijtnozcomqzxfaidurso-auth-token")||localStorage.getItem("mb_oauth_pending")==="1"||/[?&#](code|access_token)=/.test(q))h.dataset.conta="1";if(/[?&]ref=/.test(location.search)||localStorage.getItem("mb_ref"))h.dataset.indicado="1";}catch(e){}window.heroCtaClique=function(){window.__heroPend=1;};})();</script>
 <title>PouPou — Compare, escolha e economize nas compras</title>
 <!-- PWA: instalável (tela inicial, tela cheia como app) -->
 <meta name="theme-color" content="#f5f8f5" id="metaTema">
@@ -1410,11 +1410,87 @@
   :root[data-indicado="1"] .hero-cta-btn .d-ind{ display:inline; }
   button.prod-mkt.oculto, button.dp-mkt.oculto{ min-height:28px; padding:5px 10px; }
   .cmp .badge-oculto{ width:22px; height:22px; border-radius:7px; background:var(--line-2); flex:0 0 auto; }
+  /* ===== tema de época: NATAL (liga/desliga na /gestao) ===== */
+  .gorro, .hero-t .t-natal, .natal-faixa, .neve{ display:none; }
+  :root[data-sazonal="natal"]{ --natal:#c8312f; --natal-dark:#a3221d; --ouro:#e7a92f; }
+  :root[data-sazonal="natal"][data-theme="dark"]{ --natal:#ff6f61; --natal-dark:#ff8a7e; --ouro:#f4c25a; }
+  :root[data-sazonal="natal"] .gorro{ display:inline; }
+  :root[data-sazonal="natal"] .brand .logo svg{ overflow:visible; }
+  :root[data-sazonal="natal"] .hero-t .t-normal{ display:none; }
+  :root[data-sazonal="natal"] .hero-t .t-natal{ display:inline; }
+  :root[data-sazonal="natal"] .hero-t em{ color:var(--natal-dark); background:linear-gradient(transparent 62%, color-mix(in srgb,var(--ouro) 42%, transparent) 62%); }
+  :root[data-sazonal="natal"][data-theme="dark"] .hero-t em{ color:var(--natal); }
+  :root[data-sazonal="natal"] header{ background:
+      radial-gradient(520px 240px at 92% -10%, color-mix(in srgb,var(--natal) 17%, transparent), transparent 70%),
+      radial-gradient(600px 260px at 4% -30%, color-mix(in srgb,var(--ouro) 18%, transparent), transparent 70%),
+      linear-gradient(180deg, color-mix(in srgb, var(--green) 15%, var(--surface)) 0%, color-mix(in srgb, var(--surface) 92%, transparent) 100%); }
+  :root[data-sazonal="natal"][data-theme="dark"] header{ background:
+      radial-gradient(1.2px 1.2px at 12% 30%, #fff8, transparent), radial-gradient(1px 1px at 33% 12%, #fff7, transparent),
+      radial-gradient(1.4px 1.4px at 58% 26%, #fff9, transparent), radial-gradient(1px 1px at 77% 9%, #fff6, transparent),
+      radial-gradient(1.2px 1.2px at 88% 40%, #fff7, transparent), radial-gradient(1px 1px at 46% 48%, #fff5, transparent),
+      radial-gradient(520px 240px at 92% -10%, color-mix(in srgb,#c8312f 26%, transparent), transparent 70%),
+      radial-gradient(600px 260px at 4% -30%, color-mix(in srgb,#f4b942 12%, transparent), transparent 70%),
+      linear-gradient(180deg, #0f3322 0%, color-mix(in srgb, var(--surface) 94%, transparent) 100%); }
+  /* fita listrada + pisca-pisca no alto */
+  :root[data-sazonal="natal"] header::before{ content:""; position:absolute; left:0; right:0; top:0; height:5px; z-index:2;
+    background:repeating-linear-gradient(135deg,#c8312f 0 10px,#fff 10px 20px,#0fa968 20px 30px,#fff 30px 40px); }
+  :root[data-sazonal="natal"] header::after{ content:""; position:absolute; left:0; right:0; top:5px; height:13px; z-index:2; pointer-events:none;
+    background:
+      radial-gradient(4px 5px at 12px 7px,#ff4d3d 60%,transparent 64%),
+      radial-gradient(4px 5px at 36px 8px,#ffc83d 60%,transparent 64%),
+      radial-gradient(4px 5px at 60px 7px,#2fd07f 60%,transparent 64%),
+      radial-gradient(4px 5px at 84px 8px,#4da3ff 60%,transparent 64%);
+    background-size:96px 13px; filter:drop-shadow(0 0 3px rgba(255,210,90,.55)); animation:piscaPisca 2.4s ease-in-out infinite; }
+  @keyframes piscaPisca{ 0%,100%{ opacity:1; } 50%{ opacity:.55; } }
+  /* neve caindo só no topo (leve: só transform, poucos flocos) */
+  :root[data-sazonal="natal"] .neve{ display:block; position:absolute; inset:0; overflow:hidden; pointer-events:none; z-index:0; }
+  .neve i{ position:absolute; top:-12px; border-radius:50%; background:#a9cde0; opacity:.75; will-change:transform;
+    animation:nevar linear infinite; }
+  :root[data-theme="dark"] .neve i{ background:#fff; opacity:.8; }
+  @keyframes nevar{ from{ transform:translate3d(0,0,0); } to{ transform:translate3d(var(--dx,20px),460px,0); } }
+  @media (prefers-reduced-motion:reduce){ .neve{ display:none !important; } :root[data-sazonal="natal"] header::after{ animation:none; } }
+  /* faixa "Especial de Natal" */
+  :root[data-sazonal="natal"] .natal-faixa{ display:flex; }
+  body.em-natal .natal-faixa{ display:none !important; }
+  .natal-faixa{ width:100%; align-items:center; gap:14px; margin:0 0 16px; padding:14px 16px; border:none; border-radius:18px; cursor:pointer;
+    text-align:left; font-family:inherit; color:#fff; position:relative; overflow:hidden;
+    background:
+      radial-gradient(1.5px 1.5px at 22% 30%, #fff9, transparent), radial-gradient(1.5px 1.5px at 48% 75%, #fff8, transparent),
+      radial-gradient(1.5px 1.5px at 70% 22%, #fff9, transparent), radial-gradient(1.5px 1.5px at 86% 70%, #fff7, transparent),
+      radial-gradient(240px 120px at 100% 0%, rgba(244,185,66,.35), transparent 70%),
+      linear-gradient(120deg,#a11d1a 0%,#cf3a2c 55%,#9c1c19 100%);
+    box-shadow:0 16px 32px -20px rgba(161,29,26,.9); transition:transform .12s; }
+  .natal-faixa:active{ transform:scale(.985); }
+  .natal-faixa .ic{ font-size:32px; line-height:1; filter:drop-shadow(0 2px 4px rgba(0,0,0,.25)); }
+  .natal-faixa .tx{ min-width:0; }
+  .natal-faixa b{ display:block; font-family:var(--disp); font-size:18px; font-weight:800; letter-spacing:-.01em; }
+  .natal-faixa small{ display:block; font-size:13.5px; opacity:.92; line-height:1.35; }
+  .natal-faixa .ir{ margin-left:auto; flex:0 0 auto; background:#fff; color:#a11d1a; border-radius:999px; padding:8px 14px; font-weight:700; font-size:13.5px; white-space:nowrap; }
+  @media (max-width:520px){ .natal-faixa .ir{ display:none; } }
+  /* destaques em vermelho e dourado */
+  :root[data-sazonal="natal"] .cat[aria-pressed="true"]{ background:var(--natal-dark); border-color:var(--natal-dark); color:#fff; }
+  :root[data-sazonal="natal"][data-theme="dark"] .cat[aria-pressed="true"]{ background:#b3261e; border-color:#b3261e; }
+  :root[data-sazonal="natal"] .cat[aria-pressed="true"] .ci{ color:#ffd36b; }
+  :root[data-sazonal="natal"] .pill{ background:var(--natal); color:#fff; }
+  .sub.natal{ color:var(--natal-dark,#a3221d); border-color:color-mix(in srgb,var(--natal,#c8312f) 45%, var(--line)); font-weight:700; }
+  .sub.natal[aria-pressed="true"]{ background:var(--natal,#c8312f); border-color:var(--natal,#c8312f); color:#fff; }
+  :root[data-sazonal="natal"] .atalho{ border-color:color-mix(in srgb,var(--natal) 30%, var(--line)); }
+  :root[data-sazonal="natal"] .atalho:hover{ border-color:var(--natal); }
+  /* página do especial */
+  .natal-topo{ border-radius:20px; padding:20px 18px; margin:0 0 18px; color:#fff;
+    background:radial-gradient(300px 150px at 100% 0%, rgba(244,185,66,.35), transparent 70%), linear-gradient(120deg,#0b5e3a,#0f7a4b 60%,#0a5133); }
+  .natal-topo h2{ margin:0; font-family:var(--disp); font-size:26px; font-weight:800; letter-spacing:-.02em; }
+  .natal-topo p{ margin:4px 0 0; opacity:.9; font-size:14.5px; }
+  .natal-grupo{ margin:0 0 26px; }
+  .natal-h{ display:flex; align-items:center; gap:9px; margin:0 0 12px; font-family:var(--disp); font-size:19px; font-weight:800; letter-spacing:-.01em; }
+  .natal-h .em{ font-size:22px; }
+  .natal-h .muted{ font-family:var(--body); font-size:13px; font-weight:600; color:var(--mut); }
 </style>
 </head>
 <body>
 <a class="skip" href="#conteudo">Pular para o conteúdo</a>
 <header>
+  <div class="neve" id="neve" aria-hidden="true"></div>
   <div class="head-in">
     <div class="brand">
       <span class="logo" aria-hidden="true"><svg viewBox="0 0 44 44" fill="none">
@@ -1424,6 +1500,8 @@
         <path d="M19.6 21.6q4.7 4.2 9.3 0" stroke="#0d7a54" stroke-width="2.3" stroke-linecap="round" fill="none"/>
         <circle cx="18.6" cy="36" r="2.2" fill="#0d7a54"/><circle cx="30.4" cy="36" r="2.2" fill="#0d7a54"/>
         <path d="M40 12l1.6-2M42.5 15.5l2.2-.6M40.5 19l1.8 1.4" stroke="#f4b942" stroke-width="2.2" stroke-linecap="round"/>
+        <g class="gorro"><path d="M15.5 14.2C17.6 6.8 24.6 1.8 34.6 3.2c-2.6 3-3 6.6-1.9 11z" fill="#d6332f"/><path d="M15.5 14.2C17.6 6.8 24.6 1.8 34.6 3.2c-1.2 1.4-2 2.9-2.4 4.6-4.8-1.6-11 1-14.6 6.4z" fill="#b3261e" opacity=".45"/>
+          <rect x="13.8" y="12.4" width="21" height="4.8" rx="2.4" fill="#fff" stroke="#dfe5e1" stroke-width=".7"/><circle cx="35" cy="3.6" r="2.7" fill="#fff" stroke="#dfe5e1" stroke-width=".7"/></g>
       </svg></span>
       <h1>Pou<span class="p2">Pou</span></h1>
       <span class="loc"><span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 21s-7-6.3-7-11a7 7 0 0 1 14 0c0 4.7-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/></svg></span> Campinas<span class="full"> e região</span></span>
@@ -1435,7 +1513,7 @@
       </button>
     </div>
     <div class="hero">
-      <h2 class="hero-t">Onde sua compra sai <em>mais barata</em> hoje.</h2>
+      <h2 class="hero-t"><span class="t-normal">Onde sua compra sai <em>mais barata</em> hoje.</span><span class="t-natal">Sua ceia de Natal <em>mais barata</em> começa aqui.</span></h2>
       <p class="hero-s" id="heroStats">Preços dos supermercados de Campinas e região, atualizados todo dia.</p>
       <div class="hero-cta" id="heroCta">
         <button type="button" class="hero-cta-btn" id="heroCtaBtn" onclick="heroCtaClique()">Testar grátis por <span class="d-std">3</span><span class="d-ind">7</span> dias</button>
@@ -1463,6 +1541,11 @@
   <div class="subcats" id="subcats" hidden></div>
 </div>
 <main id="conteudo">
+  <button type="button" class="natal-faixa" onclick="loadNatal()">
+    <span class="ic" aria-hidden="true">🎄</span>
+    <span class="tx"><b>Especial de Natal</b><small>Panetone, peru, bacalhau e espumante: onde sai mais barato</small></span>
+    <span class="ir">Ver a ceia</span>
+  </button>
   <div class="atalhos" id="atalhos" aria-label="Buscas populares">
     <span class="lbl">Populares</span>
   </div>
@@ -3767,21 +3850,25 @@ function moverFav(slug,dir){
 
 function marcarNav(){
   [...document.querySelectorAll("#cats .cat, #subcats .sub")].forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.slug===catAtiva)));
+  document.body.classList.toggle("em-natal",catAtiva==="fresco:natal");
 }
 function renderCats(){
   catsEl.innerHTML=categorias.filter(c=>c.disponivel)
     .map(c=>`<button class="cat" data-slug="${c.slug}" aria-pressed="false">${ic(CAT_ICON[c.slug]||"cat_outros","ci")}<span>${esc(c.nome)}</span></button>`).join("");
   catsEl.querySelectorAll(".cat").forEach(b=>b.addEventListener("click",()=>loadCategoria(b.dataset.slug,b.querySelector("span").textContent)));
 }
+let FRESCOS_LISTA=null;
 function renderFrescos(lista){
-  lista=lista||[];
+  lista=lista||[]; FRESCOS_LISTA=lista;
   subEl.hidden=false;
+  const natal=temaSazonal()==="natal"?`<button class="sub natal" data-slug="fresco:natal" aria-pressed="false">🎄 Ceia de Natal</button>`:"";
   const oferta=`<button class="sub oferta" data-slug="fresco:ofertas" aria-pressed="false">${ic("cat_oferta")} Ofertas</button>`;
   const clube=`<button class="sub clube" data-slug="fresco:clube" aria-pressed="false">${ic("crown")} Clube</button>`;
   const basica=`<button class="sub basica" data-slug="fresco:basica" aria-pressed="false">${ic("cart")} Cesta básica</button>`;
   const cats=lista.map(c=>`<button class="sub" data-slug="fresco:${c.slug}" aria-pressed="false">${ic(FRESCO_ICON[c.slug]||"cat_outros")} ${esc(c.nome)}</button>`).join("");
-  subEl.innerHTML=`<span class="lbl">Frescos e ofertas</span>${basica}${oferta}${clube}${cats}`;
+  subEl.innerHTML=`<span class="lbl">Frescos e ofertas</span>${natal}${basica}${oferta}${clube}${cats}`;
   subEl.querySelectorAll(".sub").forEach(b=>{
+    if(b.dataset.slug==="fresco:natal"){ b.addEventListener("click",loadNatal); return; }
     if(b.dataset.slug==="fresco:basica"){ b.addEventListener("click",loadCestaBasica); return; }
     if(b.dataset.slug==="fresco:ofertas"){ b.addEventListener("click",loadOfertas); return; }
     if(b.dataset.slug==="fresco:clube"){ b.addEventListener("click",loadClube); return; }
@@ -3789,11 +3876,49 @@ function renderFrescos(lista){
     b.addEventListener("click",()=>loadFrescos(c.slug,c.nome)); });
 }
 
+/* ===== tema de época (Natal…): ligado na /gestao, vale pra todo mundo ===== */
+function temaSazonal(){ return document.documentElement.dataset.sazonal||""; }
+function aplicarTemaSazonal(t){
+  const antes=temaSazonal(); t=t||"";
+  if(t) document.documentElement.dataset.sazonal=t; else delete document.documentElement.dataset.sazonal;
+  try{ if(t) localStorage.setItem("mb-sazonal",t); else localStorage.removeItem("mb-sazonal"); }catch(e){}
+  nevar(t==="natal");
+  if(antes!==t){ desenharAtalhos(); if(FRESCOS_LISTA) { renderFrescos(FRESCOS_LISTA); marcarNav(); }
+    if(!t && catAtiva==="fresco:natal"){ const p=(categorias||[]).find(c=>c.disponivel); if(p) loadCategoria(p.slug,p.nome); } }
+}
+async function carregarTemaSazonal(){
+  nevar(temaSazonal()==="natal");
+  try{ const d=await fetch(`${API}/tema`).then(r=>r.json()); aplicarTemaSazonal(d.tema||""); }catch(e){}
+}
+function nevar(ligar){ const el=document.getElementById("neve"); if(!el) return;
+  if(!ligar){ el.innerHTML=""; return; }
+  if(el.childElementCount) return;
+  let h=""; for(let i=0;i<18;i++){ const tam=(2+((i*7)%5)*0.8).toFixed(1), x=((i*53)%100), dur=(7+((i*11)%9)).toFixed(1), at=(-((i*13)%16)).toFixed(1), dx=(((i%2)?1:-1)*(10+(i*7)%30));
+    h+=`<i style="left:${x}%;width:${tam}px;height:${tam}px;animation-duration:${dur}s;animation-delay:${at}s;--dx:${dx}px"></i>`; }
+  el.innerHTML=h; }
+const NATAL_EMOJI={natal_panetone:"🎁",natal_peru:"🍗",natal_peixe:"🐟",natal_castanha:"🌰",natal_farofa:"🥗",natal_doce:"🍮",natal_taca:"🥂"};
+async function loadNatal(){ catAtiva="fresco:natal"; marcarNav(); $("#q").value=""; $("#btnCesta").setAttribute("aria-pressed","false");
+  saida.innerHTML=`<p class="state">Montando a ceia…</p>`; ctx.textContent="";
+  window.scrollTo({top:Math.min(window.scrollY,(document.getElementById("barraFixa")||{}).offsetTop||0)});
+  try{ const d=await fetchAuth(`${API}/natal`).then(r=>r.json());
+    const gs=(d.grupos||[]).filter(g=>g.itens&&g.itens.length);
+    const n=gs.reduce((a,g)=>a+g.itens.length,0);
+    ctx.textContent=n?`${n} produtos da ceia`:"";
+    if(!n){ saida.innerHTML=`<p class="state"><span class="big">🎄</span>Ainda montando a ceia de Natal.</p>`; return; }
+    saida.innerHTML=`<div class="natal-topo"><h2>🎄 Especial de Natal</h2><p>A ceia comparada nos supermercados de Campinas e região.</p></div>
+      ${gs.map(g=>`<section class="natal-grupo"><h3 class="natal-h"><span class="em" aria-hidden="true">${NATAL_EMOJI[g.icone]||"🎁"}</span>${esc(g.nome)} <span class="muted">${g.itens.length}</span></h3>
+        <div class="grid">${g.itens.map(cardProduto).join("")}</div></section>`).join("")}`;
+  }catch(e){ saida.innerHTML=`<p class="state">Erro ao carregar o especial de Natal.</p>`; } }
+
 let t=null;
 // buscas populares (atalhos do topo)
 const ATALHOS=["Arroz","Feijão","Leite","Café","Óleo de soja","Açúcar","Carne","Ovos"];
+const ATALHOS_NATAL=["Panetone","Peru","Chester","Bacalhau","Espumante","Farofa","Castanha","Uva passa"];
+function desenharAtalhos(){ const el=document.getElementById("atalhos"); if(!el) return;
+  const natal=temaSazonal()==="natal", lista=natal?ATALHOS_NATAL:ATALHOS;
+  el.innerHTML=`<span class="lbl">${natal?"🎄 Na ceia":"Populares"}</span>`+lista.map(a=>`<button class="atalho" type="button" data-q="${esc(a)}">${esc(a)}</button>`).join(""); }
 (function(){ const el=document.getElementById("atalhos"); if(!el) return;
-  el.insertAdjacentHTML("beforeend",ATALHOS.map(a=>`<button class="atalho" type="button" data-q="${esc(a)}">${esc(a)}</button>`).join(""));
+  desenharAtalhos();
   el.addEventListener("click",e=>{ const b=e.target.closest(".atalho"); if(!b) return; const q=$("#q"); q.value=b.dataset.q; loadBusca(b.dataset.q); });
 })();
 $("#q").addEventListener("input",e=>{ clearTimeout(t); const q=e.target.value.trim(); $("#btnCesta").setAttribute("aria-pressed","false"); t=setTimeout(()=>loadBusca(q),260); });
@@ -3820,6 +3945,7 @@ $("#btnCesta").addEventListener("click",loadCesta);
       if(_ev==="SIGNED_IN"){ registrarAcesso(); copiarConsentConta(); } });   // entrou agora: o acesso do dia ganha o "quem"; a escolha de cookies vai pra conta
     if(SESSAO){ talvezVincularIndicacao(); copiarConsentConta(); }   // sessão já ativa (ou volta do Google) com código pendente
   }
+  carregarTemaSazonal();   // Natal etc. (liga/desliga na /gestao)
   registrarAcesso();   // 1 registro por aparelho por dia (painel /gestao)
   carregarOferta();    // bônus do Pix / parcelas do anual (sem esperar: a tela usa os valores de partida)
   await tratarRetornoPagamento();   // se voltou do checkout do Mercado Pago

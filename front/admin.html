@@ -205,6 +205,8 @@
   .mercs{ display:grid; grid-template-columns:1fr; gap:10px; }
   @media (min-width:760px){ .mercs{ grid-template-columns:1fr 1fr; } }
   .merc{ padding:14px 15px; }
+  .tema-op.on{ background:color-mix(in srgb,#c8312f 7%, var(--surface)); border-radius:var(--r-card); }
+  .tema-ic{ font-size:24px; line-height:1; }
   .merc.off{ opacity:.55; }
   .merc .l1{ display:flex; align-items:center; gap:10px; }
   .merc .l1 b{ font-size:15px; flex:1; min-width:0; }
@@ -399,13 +401,13 @@ function abrirPainel(metricas){
 async function carregar(){
   const b=$("#btnAtualizar"); b.classList.add("gira"); b.disabled=true;
   if(!D.coleta) $("#painel").innerHTML=`<div class="kpis">${'<div class="sk"></div>'.repeat(4)}</div>`;
-  const [met,col,usu,mkt,ace,din,bus,ind,his,anu]=await Promise.all([
+  const [met,col,usu,mkt,ace,din,bus,ind,his,anu,tem]=await Promise.all([
     D.metricas&&D._primeira!==false?Promise.resolve(D.metricas):getJ("/admin/metricas"),
     getJ("/admin/coleta"), getJ("/admin/usuarios"), getJ("/admin/mercados"),
     getJ("/admin/acessos?dias=30"), getJ("/admin/dinheiro"), getJ(`/admin/buscas?dias=${DIAS_BUSCA}`),
-    getJ("/admin/indicacoes"), getJ("/admin/coleta/historico?dias=14"), getJ(`/admin/anuncios?semanas=${SEMANAS_ANUN}`)]);
+    getJ("/admin/indicacoes"), getJ("/admin/coleta/historico?dias=14"), getJ(`/admin/anuncios?semanas=${SEMANAS_ANUN}`), getJ("/admin/tema")]);
   D={metricas:met||D.metricas, coleta:col, usuarios:usu, mercados:mkt, acessos:ace, dinheiro:din,
-     buscas:bus, indicacoes:ind, historico:his, anuncios:anu, _primeira:false};
+     buscas:bus, indicacoes:ind, historico:his, anuncios:anu, tema:tem, _primeira:false};
   if(ABA==="parceiros"){ D.parceiros=await getJ("/admin/parceiros"); if(PARC_SEL) PARC_FICHA=await getJ(`/admin/parceiros/${PARC_SEL}`); }
   b.classList.remove("gira"); b.disabled=false;
   desenhar();
@@ -464,6 +466,7 @@ function telaResumo(av){
   const m=D.metricas||{};
   return `
     <h2 class="h2">Precisa de atenção</h2><div class="avisos">${avH}</div>
+    ${cartaoTema()}
     <h2 class="h2">Hoje</h2>
     <div class="kpis">
       ${kpi("pessoas","Pessoas no app",num(hoje?hoje.aparelhos:0),delta||"aparelhos que abriram hoje")}
@@ -862,6 +865,20 @@ function telaMercados(){
     <h2 class="h2">Mercados <span class="m">${ok} de ${at} ativos com coleta em dia</span></h2>
     <div class="mercs">${cards||`<div class="card vazio">Sem dados da coleta.</div>`}</div>
     <p class="aviso-info">O número grande é quanto dos preços do mercado foi confirmado nas últimas 24h. Os quadradinhos mostram cada dia (verde = em dia, amarelo = abaixo do normal, vermelho = parado). ${inicio}A chave liga ou desliga o mercado no app.</p>`;
+}
+/* ---------- tema de época do app (Natal…) ---------- */
+function cartaoTema(){
+  const t=D.tema; if(!t) return "";
+  const ops=Object.entries(t.opcoes||{});
+  return `<h2 class="h2">Tema do app <span class="m">enfeite de época para todo mundo que abre o app</span></h2>
+    <div class="card tema-cards">${ops.map(([id,nome])=>`<div class="merc tema-op ${t.tema===id?"on":""}"><div class="l1">
+      <span class="tema-ic" aria-hidden="true">${id==="natal"?"🎄":"✨"}</span><b>Tema de ${esc(nome)}<small>${t.tema===id?`Ligado: o app está com o visual e a aba de ${esc(nome)}.`:"Desligado: o app está com o visual normal."}</small></b>
+      <label class="sw" title="${t.tema===id?"Desligar":"Ligar"} o tema de ${esc(nome)}"><input type="checkbox" ${t.tema===id?"checked":""} aria-label="Tema de ${esc(nome)} ligado" onchange="trocarTema(this.checked?'${id}':'')"><span class="t"></span></label></div></div>`).join("")}</div>`;
+}
+async function trocarTema(tema){
+  try{ const r=await api("/admin/tema",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({tema})});
+    toast(r.ok?(tema?"Tema ligado. Em até 1 minuto aparece para todo mundo.":"Tema desligado. Em até 1 minuto o app volta ao normal."):"Não deu certo. Tente de novo.");
+    if(r.ok){ D.tema=Object.assign({},D.tema,{tema}); desenhar(); } }catch(e){ toast("Não deu certo. Tente de novo."); }
 }
 async function toggleMercado(slug,ativo){
   try{ const r=await api(`/admin/mercado/${slug}/ativo`,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({ativo})});

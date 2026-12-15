@@ -1430,6 +1430,112 @@ def cesta_basica_itens(response: Response, authorization: str | None = Header(No
         conn.close()
 
 
+# ===================== TEMA DE ÉPOCA (Natal, Ano Novo…) =====================
+# Liga/desliga na /gestao. Fica na app_config (chave 'tema_sazonal'), sem tabela nova.
+TEMAS_SAZONAIS = {"natal": "Natal"}
+
+
+def _tema_atual(conn) -> str:
+    try:
+        r = conn.execute("SELECT valor FROM app_config WHERE chave = 'tema_sazonal'").fetchone()
+    except Exception:
+        return ""
+    t = (r["valor"] if r else "") or ""
+    return t if t in TEMAS_SAZONAIS else ""
+
+
+@app.get("/tema")
+def tema_app():
+    conn = _conn()
+    try:
+        t = _tema_atual(conn)
+    finally:
+        conn.close()
+    return Response(content=json.dumps({"tema": t}), media_type="application/json",
+                    headers={"Cache-Control": "public, max-age=60"})
+
+
+@app.get("/admin/tema")
+def admin_tema(authorization: str | None = Header(None)):
+    conn = _conn()
+    try:
+        if not _admin_uid(conn, authorization):
+            raise HTTPException(status_code=403, detail="Acesso restrito")
+        return {"tema": _tema_atual(conn), "opcoes": TEMAS_SAZONAIS}
+    finally:
+        conn.close()
+
+
+@app.post("/admin/tema")
+def admin_tema_salvar(body: dict = Body(...), authorization: str | None = Header(None)):
+    conn = _conn()
+    try:
+        if not _admin_uid(conn, authorization):
+            raise HTTPException(status_code=403, detail="Acesso restrito")
+        t = str((body or {}).get("tema") or "")
+        if t and t not in TEMAS_SAZONAIS:
+            raise HTTPException(status_code=400, detail="Tema desconhecido")
+        conn.execute(
+            "INSERT INTO app_config (chave, valor) VALUES ('tema_sazonal', ?) "
+            "ON CONFLICT (chave) DO UPDATE SET valor = excluded.valor", (t,))
+        return {"ok": True, "tema": t}
+    finally:
+        conn.close()
+
+
+# Especial de Natal: grupos de produtos da ceia. Pra cada termo, os que estão em MAIS mercados
+# (dá pra comparar) e mais baratos. O termo casa no começo de uma palavra do nome
+# ("peru" pega "Peru Seara", não "Peruano"); '%' no termo vale como "qualquer coisa".
+NATAL_GRUPOS = [
+    ("Panetones e chocotones", "natal_panetone", ["panetone", "chocotone"]),
+    ("Carnes da ceia", "natal_peru", ["peru", "chester", "tender", "pernil"]),
+    ("Bacalhau", "natal_peixe", ["bacalhau"]),
+    ("Frutas secas e castanhas", "natal_castanha", ["uva passa", "castanha", "nozes", "ameixa seca", "damasco", "tamara", "fruta% cristalizada"]),
+    ("Farofa e acompanhamentos", "natal_farofa", ["farofa", "lentilha", "azeitona", "champignon", "pessego em calda", "cereja em calda"]),
+    ("Sobremesas", "natal_doce", ["leite condensado", "creme de leite", "bombom"]),
+    ("Bebidas da festa", "natal_taca", ["espumante", "sidra"]),
+]
+
+
+@app.get("/natal")
+def especial_natal(response: Response, authorization: str | None = Header(None)):
+    conn = _conn()
+    try:
+        premium = _premium_req(conn, authorization)
+        grupos, vistos = [], set()
+        for nome, icone, termos in NATAL_GRUPOS:
+            por_termo = max(2, 8 // len(termos))
+            linhas = []
+            for termo in termos:
+                base = database.normalizar_nome(termo.replace("%", " ")).replace(" ", "%") if "%" in termo \
+                    else database.normalizar_nome(termo)
+                rs = conn.execute(
+                    """SELECT ean, nome_canonico, marca, categoria, unidade, qtd_embalagem,
+                              imagem_url, n_mercados
+                       FROM produtos
+                       WHERE (' ' || lower(unaccent(nome_canonico))) LIKE ? AND n_mercados > 0
+                         AND ean NOT IN (SELECT ean FROM produto_equivalente)
+                       ORDER BY (lower(unaccent(nome_canonico)) LIKE ?) DESC,
+                                n_mercados DESC, menor_preco ASC LIMIT ?""",
+                    (f"% {base}%", f"{base}%", por_termo),
+                ).fetchall()
+                for r in rs:
+                    if r["ean"] not in vistos:
+                        vistos.add(r["ean"])
+                        linhas.append(r)
+            if not linhas:
+                continue
+            itens = _produtos_lote(conn, linhas)
+            if not premium:
+                for d in itens:
+                    d["ranking"] = _rk_publico(d["ranking"])
+            grupos.append({"nome": nome, "icone": icone, "itens": itens})
+        _resposta_privada(response)
+        return {"grupos": grupos, "premium": premium}
+    finally:
+        conn.close()
+
+
 @app.get("/categorias")
 def categorias():
     conn = _conn()

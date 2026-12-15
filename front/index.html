@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <meta name="color-scheme" content="light dark" />
 <meta name="facebook-domain-verification" content="5j1bxr4uecrpm8wcjmll9esaqeb30l" />
-<script>(function(){try{var t=localStorage.getItem("mb-theme")||(matchMedia("(prefers-color-scheme:dark)").matches?"dark":"light");document.documentElement.dataset.theme=t;}catch(e){}try{var z=localStorage.getItem("mb-sazonal");if(z)document.documentElement.dataset.sazonal=z;}catch(e){}try{var h=document.documentElement,q=location.search+location.hash;if(localStorage.getItem("sb-ijtnozcomqzxfaidurso-auth-token")||localStorage.getItem("mb_oauth_pending")==="1"||/[?&#](code|access_token)=/.test(q))h.dataset.conta="1";if(/[?&]ref=/.test(location.search)||localStorage.getItem("mb_ref"))h.dataset.indicado="1";}catch(e){}window.heroCtaClique=function(){window.__heroPend=1;};})();</script>
+<script>(function(){try{var t=localStorage.getItem("mb-theme")||(matchMedia("(prefers-color-scheme:dark)").matches?"dark":"light");document.documentElement.dataset.theme=t;}catch(e){}try{var z=localStorage.getItem("mb-sazonal");if(z)document.documentElement.dataset.sazonal=z;if(localStorage.getItem("mb-faixa-vista")===new Date().toDateString())document.documentElement.classList.add("faixa-vista");}catch(e){}try{var h=document.documentElement,q=location.search+location.hash;if(localStorage.getItem("sb-ijtnozcomqzxfaidurso-auth-token")||localStorage.getItem("mb_oauth_pending")==="1"||/[?&#](code|access_token)=/.test(q))h.dataset.conta="1";if(/[?&]ref=/.test(location.search)||localStorage.getItem("mb_ref"))h.dataset.indicado="1";}catch(e){}window.heroCtaClique=function(){window.__heroPend=1;};})();</script>
 <title>PouPou — Compare, escolha e economize nas compras</title>
 <!-- PWA: instalável (tela inicial, tela cheia como app) -->
 <meta name="theme-color" content="#f5f8f5" id="metaTema">
@@ -1451,7 +1451,7 @@
   @media (prefers-reduced-motion:reduce){ .neve{ display:none !important; } :root[data-sazonal="natal"] header::after{ animation:none; } }
   /* faixa "Especial de Natal" */
   :root[data-sazonal="natal"] .natal-faixa{ display:flex; }
-  body.em-natal .natal-faixa{ display:none !important; }
+  body.em-natal .natal-faixa, :root.faixa-vista .natal-faixa{ display:none !important; }
   .natal-faixa{ width:100%; align-items:center; gap:14px; margin:0 0 16px; padding:14px 16px; border:none; border-radius:18px; cursor:pointer;
     text-align:left; font-family:inherit; color:#fff; position:relative; overflow:hidden;
     background:
@@ -1541,7 +1541,7 @@
   <div class="subcats" id="subcats" hidden></div>
 </div>
 <main id="conteudo">
-  <button type="button" class="natal-faixa" onclick="loadNatal()">
+  <button type="button" class="natal-faixa" onclick="faixaNatalVista();loadNatal()">
     <span class="ic" aria-hidden="true">🎄</span>
     <span class="tx"><b>Especial de Natal</b><small>Panetone, peru, bacalhau e espumante: onde sai mais barato</small></span>
     <span class="ir">Ver a ceia</span>
@@ -3888,8 +3888,11 @@ function aplicarTemaSazonal(t){
 }
 async function carregarTemaSazonal(){
   nevar(temaSazonal()==="natal");
-  try{ const d=await fetch(`${API}/tema`).then(r=>r.json()); aplicarTemaSazonal(d.tema||""); }catch(e){}
+  try{ const d=await fetch(`${API}/tema`,{cache:"no-store"}).then(r=>r.json()); aplicarTemaSazonal(d.tema||""); }catch(e){}
 }
+// o app fica aberto em 2º plano no celular: confere de novo ao voltar pra ele e a cada 5 min
+document.addEventListener("visibilitychange",()=>{ if(document.visibilityState==="visible") carregarTemaSazonal(); });
+setInterval(carregarTemaSazonal,5*60*1000);
 function nevar(ligar){ const el=document.getElementById("neve"); if(!el) return;
   if(!ligar){ el.innerHTML=""; return; }
   if(el.childElementCount) return;
@@ -3897,6 +3900,11 @@ function nevar(ligar){ const el=document.getElementById("neve"); if(!el) return;
     h+=`<i style="left:${x}%;width:${tam}px;height:${tam}px;animation-duration:${dur}s;animation-delay:${at}s;--dx:${dx}px"></i>`; }
   el.innerHTML=h; }
 const NATAL_EMOJI={natal_panetone:"🎁",natal_peru:"🍗",natal_peixe:"🐟",natal_castanha:"🌰",natal_farofa:"🥗",natal_doce:"🍮",natal_taca:"🥂"};
+// faixa vermelha: depois que a pessoa entra na ceia por ela, some até o dia seguinte
+function faixaNatalVista(){
+  document.documentElement.classList.add("faixa-vista");
+  try{ localStorage.setItem("mb-faixa-vista",new Date().toDateString()); }catch(e){}
+}
 async function loadNatal(){ catAtiva="fresco:natal"; marcarNav(); $("#q").value=""; $("#btnCesta").setAttribute("aria-pressed","false");
   saida.innerHTML=`<p class="state">Montando a ceia…</p>`; ctx.textContent="";
   window.scrollTo({top:Math.min(window.scrollY,(document.getElementById("barraFixa")||{}).offsetTop||0)});

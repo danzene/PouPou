@@ -1452,7 +1452,7 @@ def tema_app():
     finally:
         conn.close()
     return Response(content=json.dumps({"tema": t}), media_type="application/json",
-                    headers={"Cache-Control": "public, max-age=60"})
+                    headers={"Cache-Control": "no-store"})
 
 
 @app.get("/admin/tema")

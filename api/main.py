@@ -37,7 +37,7 @@ from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse
 from analise import normalizar
 from analise.ranking import _unaccent, buscar_com_tipos
 from db import database
-from api import parceiros
+from api import parceiros, recrutadores
 
 load_dotenv()
 RAIZ = Path(__file__).resolve().parent.parent
@@ -377,8 +377,10 @@ PLANOS = {
 # vale até a validade + esta folga. A folga só entra na CONFERÊNCIA (nunca é gravada), então
 # não se acumula mês a mês. O front (assinanteAtivo) usa a mesma folga.
 FOLGA_CARTAO = timedelta(days=3)
-# ---- Formas de pagar (nov/2026) ----
-#   mensal: só cartão, assinatura que renova sozinha (preapproval) — ref "uid:mensal:cartao"
+# ---- Formas de pagar (nov/2026; mensal no Pix em dez/2026) ----
+#   mensal no cartão: assinatura que renova sozinha (preapproval) — ref "uid:mensal:cartao"
+#   mensal no Pix: pagamento único de 30 dias, NÃO renova — ref "uid:mensal:pix:0"
+#     (o Mercado Pago não oferece Pix Automático na API de assinaturas; conferido em 24/12/2026)
 #   anual no Pix: pagamento único em DESTAQUE, com bônus — ref "uid:anual:pix:<dias de bônus>"
 #   anual no cartão: pagamento ÚNICO (Checkout Pro), à vista ou em até N parcelas, NÃO renova —
 #     ref "uid:anual:parcelado"
@@ -1198,6 +1200,10 @@ try:
         database.garantir_parceiros(_boot)
     except Exception as _parc_err:  # noqa: BLE001
         logging.getLogger("api").warning("boot: parceiros não preparado, seguindo mesmo assim: %s", _parc_err)
+    try:   # campanha dos motoqueiros: tabelas novas, só na publicação (ddl_liberado)
+        database.garantir_recrutadores(_boot)
+    except Exception as _rec_err:  # noqa: BLE001
+        logging.getLogger("api").warning("boot: campanha não preparada, seguindo mesmo assim: %s", _rec_err)
     _boot.close()
 except Exception as _boot_err:  # noqa: BLE001
     logging.getLogger("api").warning("boot: init do banco falhou, seguindo mesmo assim: %s", _boot_err)
@@ -2660,10 +2666,10 @@ def admin_usuarios(authorization: str | None = Header(None)):
 def assinatura_criar(request: Request, body: dict = Body(...), authorization: str | None = Header(None)):
     """Cria o pagamento no Mercado Pago e devolve o init_point pra redirecionar o usuário.
       - mensal + 'cartao'          -> assinatura recorrente (/preapproval); renova sozinho.
+      - mensal + 'pix'             -> Checkout Pro só Pix, pagamento único; 30 dias, não renova.
       - anual  + 'pix'             -> Checkout Pro só Pix, pagamento único; 365 dias + bônus do Pix.
       - anual  + 'cartao'/'parcelado' -> Checkout Pro só cartão, à vista ou em até 12x; pagamento
                                        ÚNICO de 365 dias, não renova.
-      - mensal + 'pix'             -> (compatibilidade com app antigo aberto) avulso de 30 dias.
     O SERVIDOR escolhe o valor e o bônus pelo id do plano — o cliente NUNCA manda preço."""
     uid = _uid_do_header(authorization)
     if not uid:
@@ -2695,8 +2701,10 @@ def assinatura_criar(request: Request, body: dict = Body(...), authorization: st
                     plano=plano_id, forma="cartao", com_cartao=True, valor=p["valor"],
                     mp_assinatura_id=res.get("ref_id"))
         return res
-    # ---- Pix: Checkout Pro (uma cobrança; libera N dias). Anual: só Pix, com bônus ----
-    res = _criar_preferencia(uid, plano_id, "pix" if plano_id == "anual" else "avulso")
+    # ---- Pix: Checkout Pro só Pix (uma cobrança; libera N dias). O anual tem bônus ----
+    if plano_id == "mensal":
+        _sem_cartao_ativo(uid)   # mensal no cartão ativo + mensal no Pix = pagar 2x o mesmo mês
+    res = _criar_preferencia(uid, plano_id, "pix")
     # funil (A1/A3): pagamento aberto (botão Pix); nunca levanta erro. Dados do navegador só com aceite
     _funil_novo("checkout_aberto", uid, res.get("ref_id"), navegador=nav,
                 plano=plano_id, forma="pix", com_cartao=False, valor=p["valor"], mp_preferencia_id=res.get("ref_id"))
@@ -2710,10 +2718,9 @@ def _bonus_pix(plano_id) -> int:
 
 def _criar_preferencia(uid, plano_id, tipo) -> dict:
     """Pagamento ÚNICO no Checkout Pro. tipo:
-      'pix'       -> anual só no Pix; o bônus prometido vai no 4º campo da ref (escrito AQUI, no
-                     servidor; o aviso do MP honra esse valor, com teto BONUS_PIX_MAX_DIAS);
-      'parcelado' -> anual só no cartão, à vista ou em até PARCELAS_MAX_ANUAL vezes; não renova;
-      'avulso'    -> como era antes (Pix ou à vista), mantido pro mensal no Pix de app antigo."""
+      'pix'       -> só no Pix; o bônus prometido (só o anual tem) vai no 4º campo da ref (escrito
+                     AQUI, no servidor; o aviso do MP honra esse valor, com teto BONUS_PIX_MAX_DIAS);
+      'parcelado' -> anual só no cartão, à vista ou em até PARCELAS_MAX_ANUAL vezes; não renova."""
     p = PLANOS[plano_id]
     dias = p["dias"]
     ref = f"{uid}:{plano_id}:{tipo}"
@@ -2736,7 +2743,7 @@ def _criar_preferencia(uid, plano_id, tipo) -> dict:
     pref = {
         "items": [{"id": f"poupou-{plano_id}", "title": p["titulo"],
                    "description": f"PouPou+ — acesso por {dias} dias" + (
-                       " (pagamento único, não renova)" if tipo == "parcelado" else ""),
+                       " (pagamento único, não renova)" if tipo == "parcelado" or plano_id == "mensal" else ""),
                    "quantity": 1, "currency_id": "BRL", "unit_price": p["valor"]}],
         "external_reference": ref,
         "back_urls": {"success": f"{PUBLIC_BASE_URL}/?pagamento=sucesso",
@@ -3748,12 +3755,17 @@ def indicacao_entrar(body: dict = Body(...), authorization: str | None = Header(
         pad = conn.execute("SELECT id FROM profiles WHERE ref_code = ?", (code,)).fetchone()
         if not pad or pad["id"] == uid:
             raise HTTPException(status_code=400, detail="Código de indicação inválido")
-        # grava só se ainda estiver vazio (idempotente sob corrida)
-        cur = conn.execute(
-            "UPDATE profiles SET indicado_por = ? WHERE id = ? AND indicado_por IS NULL",
-            (code, uid))
-        if getattr(cur, "rowcount", 0) == 1:
-            parceiros.vincular(conn, uid, code)   # se o código é de um parceiro, grava o vínculo (nunca levanta erro)
+        parceiro, recusa = parceiros.checar_vinculo(conn, uid, code)   # o código é de um parceiro?
+        with _transacao(conn):   # padrinho e parceiro gravam JUNTOS: se cair no meio, o app tenta de novo
+            # grava só se ainda estiver vazio (idempotente sob corrida)
+            cur = conn.execute(
+                "UPDATE profiles SET indicado_por = ? WHERE id = ? AND indicado_por IS NULL",
+                (code, uid))
+            novo = getattr(cur, "rowcount", 0) == 1
+            if novo and parceiro and not recusa:
+                parceiros.vincular(conn, uid, parceiro)
+        if novo and recusa:
+            parceiros._log(conn, "vinculo_recusado", parceiro, cliente=str(uid), motivo=recusa)
         return {"ok": True}
     finally:
         conn.close()
@@ -3873,6 +3885,8 @@ def versao_app():
 # ===================== PROGRAMA DE PARCEIROS (api/parceiros.py) =====================
 parceiros.configurar(conn=lambda: _conn(), uid=_uid_do_header, email=_email_do_header, admin=_admin_uid,
                      ref_code=_gerar_ref_code, push=_enviar_push, site=PUBLIC_BASE_URL, raiz=RAIZ,
+                     pagamento=lambda pid: _mp_get_cod(f"/v1/payments/{pid}")[1],
                      trial_indicado=TRIAL_DIAS_INDICADO,
                      preco_mensal=PLANOS["mensal"]["valor"], preco_anual=PLANOS["anual"]["valor"])
 app.include_router(parceiros.router)
+app.include_router(recrutadores.router)   # campanha dos motoqueiros (/parceiros?r=CODIGO)

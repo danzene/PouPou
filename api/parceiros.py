@@ -199,30 +199,27 @@ def veio_de_parceiro(conn, cliente_uid) -> bool:
         return False
 
 
-def vincular(conn, cliente_uid, codigo) -> None:
-    """Chamado quando alguém se cadastra pelo link ?ref=CODIGO. Grava o parceiro do cliente
-    (uma vez só, para sempre). Não vincula: campanha desligada, parceiro bloqueado,
-    autoindicação ou cliente que já pagou o PouPou antes."""
-    try:
-        p = parceiro_do_codigo(conn, codigo)
-        if not p:
-            return
-        if str(p["uid"]) == str(cliente_uid):
-            return
-        c = cfg(conn)
-        if not c["ativo"] or p["status"] == "bloqueado":
-            _log(conn, "vinculo_recusado", p["uid"], cliente=str(cliente_uid),
-                 motivo="campanha desligada" if not c["ativo"] else "parceiro bloqueado")
-            return
-        ja_pagou = conn.execute("SELECT 1 FROM mp_eventos WHERE uid = ?::uuid AND status = 'approved' LIMIT 1",
-                                (str(cliente_uid),)).fetchone()
-        if ja_pagou:
-            _log(conn, "vinculo_recusado", p["uid"], cliente=str(cliente_uid), motivo="cliente já foi assinante")
-            return
-        conn.execute("INSERT INTO parceiro_indicados (cliente_uid, parceiro_uid) VALUES (?, ?) "
-                     "ON CONFLICT (cliente_uid) DO NOTHING", (cliente_uid, p["uid"]))
-    except Exception as e:  # noqa: BLE001
-        log.warning("parceiros vincular %s: %s", cliente_uid, e)
+def checar_vinculo(conn, cliente_uid, codigo) -> tuple:
+    """Alguém se cadastrou pelo link ?ref=CODIGO: (parceiro_uid, motivo da recusa). (None, None) = o
+    código não é de parceiro. Recusa: campanha desligada, parceiro bloqueado ou cliente que já pagou
+    o PouPou antes. Só lê: chame ANTES da transação que grava (erro engolido ali a desfaria calada)."""
+    p = parceiro_do_codigo(conn, codigo)
+    if not p or str(p["uid"]) == str(cliente_uid):   # ninguém indica a si mesmo
+        return None, None
+    if not cfg(conn)["ativo"]:
+        return p["uid"], "campanha desligada"
+    if p["status"] == "bloqueado":
+        return p["uid"], "parceiro bloqueado"
+    ja_pagou = conn.execute("SELECT 1 FROM mp_eventos WHERE uid = ?::uuid AND status = 'approved' LIMIT 1",
+                            (str(cliente_uid),)).fetchone()
+    return p["uid"], ("cliente já foi assinante" if ja_pagou else None)
+
+
+def vincular(conn, cliente_uid, parceiro_uid) -> None:
+    """Grava o parceiro do cliente (uma vez só, para sempre). Erro do banco SOBE de propósito: quem
+    chama está numa transação, desfaz tudo, e o app (que ainda tem o código guardado) tenta de novo."""
+    conn.execute("INSERT INTO parceiro_indicados (cliente_uid, parceiro_uid) VALUES (?, ?) "
+                 "ON CONFLICT (cliente_uid) DO NOTHING", (cliente_uid, parceiro_uid))
 
 
 def registrar_pagamento(conn, cliente_uid, payment_id, valor, plano_id, raw, quando=None) -> None:
@@ -351,6 +348,43 @@ def registrar_estorno(conn, payment_id, status_mp) -> None:
         log.warning("parceiros estorno %s: %s", payment_id, e)
 
 
+def conferir_pagamentos(conn) -> None:
+    """Rede de segurança: se o banco cair entre liberar o cliente e anotar a comissão (ou a devolução), o
+    Mercado Pago não avisa de novo. O pagamento está guardado em mp_eventos, então refaz só o que faltou.
+    Roda quando a gestão abre a aba e antes do fechamento da quinzena. Nunca levanta erro."""
+    try:
+        faltam = conn.execute(
+            "SELECT e.uid, e.payment_id, e.valor, e.plano_alvo, e.raw, i.parceiro_uid FROM mp_eventos e "
+            "JOIN parceiro_indicados i ON i.cliente_uid = e.uid "
+            "WHERE e.status = 'approved' AND e.valor > 0 AND e.processado_em >= i.vinculado_em "
+            "AND e.processado_em < now() - interval '2 minutes' "   # o aviso que acabou de chegar ainda está em andamento
+            "AND NOT EXISTS (SELECT 1 FROM parceiro_comissoes k WHERE k.payment_id = e.payment_id AND k.tipo = 'comissao') "
+            "AND NOT EXISTS (SELECT 1 FROM mp_eventos d WHERE d.payment_id = e.payment_id "
+            " AND d.status IN ('refunded', 'charged_back')) "
+            "AND (SELECT COALESCE(SUM(k.parcelas), 0) FROM parceiro_comissoes k "
+            " WHERE k.cliente_uid = e.uid AND k.tipo = 'comissao') < 3 ORDER BY e.processado_em").fetchall()
+        for r in faltam:
+            pay = json.loads(r["raw"]) if isinstance(r["raw"], str) else (r["raw"] or {})
+            if not pay.get("payer"):   # fatura do cartão não diz quem pagou: sem isso o antifraude não funciona
+                pay = _DEP["pagamento"](r["payment_id"])
+                if not pay:
+                    continue           # o Mercado Pago não respondeu: fica para a próxima vez
+            registrar_pagamento(conn, r["uid"], r["payment_id"], r["valor"], r["plano_alvo"], pay, pay.get("date_approved"))
+            if conn.execute("SELECT 1 FROM parceiro_comissoes WHERE payment_id = ? AND tipo = 'comissao'",
+                            (r["payment_id"],)).fetchone():
+                _log(conn, "comissao_recuperada", r["parceiro_uid"], cliente=str(r["uid"]), pagamento=r["payment_id"])
+        for r in conn.execute(
+                "SELECT d.payment_id, MIN(d.status) AS status FROM mp_eventos d "
+                "JOIN parceiro_comissoes k ON k.payment_id = d.payment_id AND k.tipo = 'comissao' "
+                "WHERE d.status IN ('refunded', 'charged_back') AND k.status NOT IN ('estornada', 'cancelada') "
+                "AND d.processado_em < now() - interval '2 minutes' "
+                "AND NOT EXISTS (SELECT 1 FROM parceiro_comissoes x WHERE x.payment_id = d.payment_id AND x.tipo = 'desconto') "
+                "GROUP BY d.payment_id").fetchall():
+            registrar_estorno(conn, r["payment_id"], r["status"])
+    except Exception as e:  # noqa: BLE001
+        log.warning("parceiros conferência: %s", e)
+
+
 def _transacao(conn):
     from contextlib import nullcontext
     c = getattr(conn, "_c", None)
@@ -368,9 +402,20 @@ def proximo_pix(hoje: date | None = None) -> date:
 
 
 def _saldo(conn, parceiro_uid) -> dict:
+    return _soma_saldo(conn.execute("SELECT valor, status, libera_em FROM parceiro_comissoes WHERE parceiro_uid = ?",
+                                    (parceiro_uid,)).fetchall())
+
+
+def _saldos(conn) -> dict:
+    """{uid: saldo} de todos os parceiros numa consulta só (a gestão abria uma por parceiro)."""
+    por: dict = {}
+    for r in conn.execute("SELECT parceiro_uid, valor, status, libera_em FROM parceiro_comissoes").fetchall():
+        por.setdefault(str(r["parceiro_uid"]), []).append(r)
+    return {uid: _soma_saldo(rows) for uid, rows in por.items()}
+
+
+def _soma_saldo(rows) -> dict:
     agora = _agora()
-    rows = conn.execute("SELECT valor, status, libera_em, tipo FROM parceiro_comissoes WHERE parceiro_uid = ?",
-                        (parceiro_uid,)).fetchall()
     s = {"a_liberar": 0.0, "liberado": 0.0, "retido": 0.0, "em_repasse": 0.0, "pago": 0.0}
     for r in rows:
         v = float(r["valor"])
@@ -515,10 +560,17 @@ def parceiros_cadastro(body: dict = Body(...), authorization: str | None = Heade
         codigo = _DEP["ref_code"](conn, uid)
         if not codigo:
             raise HTTPException(500, "Não consegui criar o seu código. Tente de novo.")
-        conn.execute("INSERT INTO parceiros (uid, codigo, nome, cpf, pix_tipo, pix_chave, termos_versao) "
-                     "VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT (uid) DO NOTHING",
-                     (uid, codigo, nome, cpf, tipo, chave, TERMOS_VERSAO))
+        from api import recrutadores   # tarde de propósito: recrutadores importa este módulo
+        campanha, veio = recrutadores.tabelas_ok(conn), None
+        with _transacao(conn):   # o parceiro e quem trouxe ele gravam JUNTOS: ou os dois, ou nenhum
+            conn.execute("INSERT INTO parceiros (uid, codigo, nome, cpf, pix_tipo, pix_chave, termos_versao) "
+                         "VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT (uid) DO NOTHING",
+                         (uid, codigo, nome, cpf, tipo, chave, TERMOS_VERSAO))
+            if campanha:
+                veio = recrutadores.concluir(conn, uid, body.get("recrutador"))
         _log(conn, "cadastro", uid, quem=uid, termos=TERMOS_VERSAO, pix_tipo=tipo)
+        if veio:
+            _log(conn, veio.pop("acao"), uid, quem=uid, **veio)
         return {"ok": True}
     finally:
         conn.close()
@@ -557,29 +609,36 @@ def _admin(conn, authorization):
 
 
 def _alertas(conn, parceiros: list) -> list:
+    """Uma consulta por tipo de alerta, não por parceiro: com muitos parceiros a aba travava."""
     out = []
     agora = _agora()
+    conta = lambda sql: {str(r["parceiro_uid"]): r["n"] for r in conn.execute(sql).fetchall()}   # noqa: E731
+    em_24h = conta("SELECT parceiro_uid, COUNT(*) AS n FROM parceiro_indicados "
+                   "WHERE vinculado_em > now() - interval '24 hours' GROUP BY parceiro_uid")
+    estornos = conta("SELECT parceiro_uid, COUNT(*) AS n FROM parceiro_comissoes "
+                     "WHERE status = 'estornada' OR tipo = 'desconto' GROUP BY parceiro_uid")
+    retidas = conta("SELECT parceiro_uid, COUNT(*) AS n FROM parceiro_comissoes "
+                    "WHERE status = 'retida' GROUP BY parceiro_uid")
+    pagaram: dict = {}
+    for r in conn.execute("SELECT parceiro_uid, SUM(parcelas) AS n, MAX(pago_em) AS ult FROM parceiro_comissoes "
+                          "WHERE tipo = 'comissao' GROUP BY parceiro_uid, cliente_uid").fetchall():
+        pagaram.setdefault(str(r["parceiro_uid"]), []).append(r)
     for p in parceiros:
         uid, nome = p["uid"], p["nome"]
-        n24 = conn.execute("SELECT COUNT(*) AS n FROM parceiro_indicados WHERE parceiro_uid = ? "
-                           "AND vinculado_em > now() - interval '24 hours'", (uid,)).fetchone()["n"]
+        n24 = em_24h.get(str(uid), 0)
         if n24 >= ALERTA_PICO_24H:
             out.append({"n": "warn", "uid": uid, "t": f"{nome}: {n24} cadastros pelo link em 24h",
                         "s": "Pode ser só um dia bom. Vale olhar se os cadastros parecem de gente de verdade."})
-        est = conn.execute("SELECT COUNT(*) AS n FROM parceiro_comissoes WHERE parceiro_uid = ? AND "
-                           "(status = 'estornada' OR tipo = 'desconto')", (uid,)).fetchone()["n"]
+        est = estornos.get(str(uid), 0)
         if est >= 2:
             out.append({"n": "bad", "uid": uid, "t": f"{nome}: {est} estornos",
                         "s": "Clientes dele pediram o dinheiro de volta ou contestaram o cartão."})
-        ret = conn.execute("SELECT COUNT(*) AS n FROM parceiro_comissoes WHERE parceiro_uid = ? AND status = 'retida'",
-                           (uid,)).fetchone()["n"]
+        ret = retidas.get(str(uid), 0)
         if ret:
             out.append({"n": "bad", "uid": uid, "t": f"{nome}: {ret} comissão(ões) retida(s) para análise",
                         "s": "Abra a ficha e decida: liberar ou cancelar."})
         # cancelam logo depois do 1º mês: pagaram 1 vez, não pagaram de novo e já passou da renovação
-        cli = conn.execute(
-            "SELECT cliente_uid, SUM(parcelas) AS n, MAX(pago_em) AS ult FROM parceiro_comissoes "
-            "WHERE parceiro_uid = ? AND tipo = 'comissao' GROUP BY cliente_uid", (uid,)).fetchall()
+        cli = pagaram.get(str(uid), [])
         so1 = sum(1 for r in cli if int(r["n"]) == 1 and _dt(r["ult"]) < agora - timedelta(days=40))
         if so1 >= 3 and so1 * 2 >= len(cli):
             out.append({"n": "warn", "uid": uid, "t": f"{nome}: {so1} de {len(cli)} clientes pararam no 1º mês",
@@ -595,6 +654,7 @@ def admin_parceiros(authorization: str | None = Header(None)):
     conn = _conn()
     try:
         _admin(conn, authorization)
+        conferir_pagamentos(conn)
         c = cfg(conn)
         ps = conn.execute(
             "SELECT p.*, u.email, "
@@ -602,10 +662,10 @@ def admin_parceiros(authorization: str | None = Header(None)):
             "(SELECT COUNT(DISTINCT cliente_uid) FROM parceiro_comissoes k WHERE k.parceiro_uid = p.uid "
             " AND k.tipo = 'comissao' AND k.status NOT IN ('estornada','cancelada')) AS pagantes "
             "FROM parceiros p LEFT JOIN auth.users u ON u.id = p.uid ORDER BY p.criado_em DESC").fetchall()
-        lista = []
+        lista, saldos = [], _saldos(conn)
         tot = {"a_liberar": 0.0, "liberado": 0.0, "retido": 0.0, "em_repasse": 0.0, "pago": 0.0}
         for p in ps:
-            s = _saldo(conn, p["uid"])
+            s = saldos.get(str(p["uid"])) or _soma_saldo([])
             for k in tot:   # saldo negativo (desconto de estorno) de um não abate o que é devido a outro
                 tot[k] += max(0.0, s[k]) if k == "liberado" else s[k]
             lista.append({"uid": str(p["uid"]), "nome": p["nome"], "email": p["email"], "codigo": p["codigo"],
@@ -620,9 +680,19 @@ def admin_parceiros(authorization: str | None = Header(None)):
         ).fetchall()
         return {"cfg": c, "parceiros": lista, "totais": {k: round(v, 2) for k, v in tot.items()},
                 "alertas": _alertas(conn, ps), "proximo_pix": proximo_pix().isoformat(),
-                "repasses": [_repasse_json(r) for r in rep]}
+                "repasses": [_repasse_json(r) for r in rep], "campanha": _campanha(conn)}
     finally:
         conn.close()
+
+
+def _campanha(conn) -> dict | None:
+    """A campanha dos motoqueiros, no fim da aba. None = falhou (a aba avisa; o resto segue abrindo)."""
+    from api import recrutadores
+    try:
+        return recrutadores.painel(conn)
+    except Exception as e:  # noqa: BLE001
+        log.warning("campanha dos motoqueiros: %s", e)
+        return None
 
 
 def _repasse_json(r) -> dict:
@@ -763,6 +833,7 @@ def admin_fechamento(authorization: str | None = Header(None)):
     conn = _conn()
     try:
         quem = _admin(conn, authorization)
+        conferir_pagamentos(conn)
         c = cfg(conn)
         hoje = _agora().astimezone(FUSO_BR).date()
         criados, pulados = [], []

@@ -318,6 +318,15 @@ const brl0=v=>{ const n=Number(v)||0; return Number.isInteger(n)?"R$ "+n:brl(n);
 const FUSO={timeZone:"America/Sao_Paulo"};
 const dataBR=iso=>iso?new Date(iso.length===10?iso+"T12:00:00-03:00":iso).toLocaleDateString("pt-BR",{day:"2-digit",month:"2-digit",...FUSO}):"—";
 const lsSet=(k,v)=>{ try{ v?localStorage.setItem(k,v):localStorage.removeItem(k); }catch(e){} };
+const lsGet=k=>{ try{ return localStorage.getItem(k)||""; }catch(e){ return ""; } };
+/* campanha dos motoqueiros: o ?r=CODIGO do link diz quem trouxe a pessoa. Fica no endereço (quem abre
+   em outro navegador leva junto) e no aparelho (sobrevive à volta do Google e serve para várias
+   pessoas cadastradas no mesmo celular, por isso não é apagado) */
+function convite(){
+  const c=(new URLSearchParams(location.search).get("r")||"").toUpperCase().replace(/[^A-Z0-9]/g,"").slice(0,20);
+  if(c) lsSet("mb_recrutador",c);
+  return c||lsGet("mb_recrutador");
+}
 function mostra(id){ for(const v of ["vApresenta","vEntrar","vCadastro","vPainel"]) $("#"+v).classList.toggle("hidden",v!==id); window.scrollTo({top:0}); }
 async function api(path,opts){ opts=opts||{}; opts.headers=Object.assign({"Content-Type":"application/json"},opts.headers||{},TOKEN?{Authorization:"Bearer "+TOKEN}:{}); return fetch(path,opts); }
 async function token(){ if(window.__TOKEN_TESTE) return window.__TOKEN_TESTE; if(!sb) return null; try{ const {data}=await sb.auth.getSession(); return data.session?data.session.access_token:null; }catch(e){ return null; } }
@@ -353,8 +362,15 @@ function criarConta(){ criando=!criando; $("#eBtn").textContent=criando?"Criar c
 async function entrarEmail(ev){ ev.preventDefault();
   const email=$("#eEmail").value.trim(), senha=$("#eSenha").value, b=$("#eBtn"), err=$("#eErro"); err.textContent=""; b.disabled=true;
   try{
-    const r=criando?await sb.auth.signUp({email,password:senha,options:{data:{nome:email.split("@")[0]}}}):await sb.auth.signInWithPassword({email,password:senha});
-    if(r.error||!r.data.session){ err.textContent=criando?(r.error?"Não deu para criar a conta. Confira o e-mail e use uma senha com 6 letras ou mais.":"Conta criada. Confira o seu e-mail para confirmar e depois entre."):"E-mail ou senha incorretos."; b.disabled=false; return false; }
+    const entrar=()=>sb.auth.signInWithPassword({email,password:senha});
+    const nova=criando?await sb.auth.signUp({email,password:senha,options:{data:{nome:email.split("@")[0],...(convite()?{recrutador:convite()}:{})}}}):null;
+    // a conta nasce confirmada: se a criação não devolver o login, entra na hora (igual ao app)
+    const r=nova&&!nova.error&&nova.data.session?nova:await entrar();
+    if(r.error||!r.data.session){
+      err.textContent=!criando?"E-mail ou senha incorretos."
+        :nova.error&&!/already|registered/i.test(nova.error.message||"")?"Não deu para criar a conta. Confira o e-mail e use uma senha com 6 letras ou mais."
+        :"Esse e-mail já tem conta. Confira a senha ou entre com o Google.";
+      b.disabled=false; return false; }
     TOKEN=r.data.session.access_token; await carregar(true);
   }catch(e){ err.textContent="Erro ao entrar. Tente de novo."; }
   b.disabled=false; return false;
@@ -371,6 +387,8 @@ async function carregar(querCadastrar){
   if(r.status===401){ TOKEN=null; mostra("vEntrar"); return; }
   if(!r.ok){ mostra("vApresenta"); return; }
   EU=await r.json();
+  // já avisa quem trouxe a pessoa, antes do CPF: se ela parar no meio, a campanha não perde o registro
+  if(!EU.parceiro&&convite()) api("/parceiros/convite",{method:"POST",body:JSON.stringify({codigo:convite()})}).catch(()=>{});
   if(EU.parceiro){ desenharPainel(); mostra("vPainel"); }
   else if(querCadastrar){ const em=await emailDaConta(); $("#cEmail").textContent=em||"do PouPou"; mostra("vCadastro"); }
   else mostra("vApresenta");
@@ -385,7 +403,7 @@ async function cadastrar(ev){ ev.preventDefault();
   b.disabled=true; b.textContent="Enviando…";
   try{
     const r=await api("/parceiros/cadastro",{method:"POST",body:JSON.stringify({nome:$("#cNome").value,cpf:$("#cCpf").value,
-      aceito:true,termos_versao:TERMOS})});
+      aceito:true,termos_versao:TERMOS,recrutador:convite()||undefined})});
     const d=await r.json().catch(()=>({}));
     if(!r.ok){ err.textContent=d.detail||"Não deu para cadastrar. Tente de novo."; }
     else{ await carregar(false); }
@@ -428,11 +446,13 @@ function zap(){ const dias=(INFO&&INFO.trial_indicado_dias)||7;
   const t=`Conhece o PouPou? Ele compara o preço do mercado em Campinas e mostra onde sua compra sai mais barata. Entra pelo meu link e ganha ${dias} dias grátis: ${EU.link}`;
   window.open("https://wa.me/?text="+encodeURIComponent(t),"_blank","noopener"); }
 (async function iniciar(){
+  convite();   // guarda já na abertura, antes de qualquer login
   try{ INFO=await (await fetch("/parceiros/info")).json(); }catch(e){}
   preencherValores();
   if(location.hash==="#regras") verRegras();
   TOKEN=await token();
-  if(TOKEN){ lsSet("mb_volta",""); await carregar(new URLSearchParams(location.search).has("cadastro")); }
+  // voltou do login do Google: vai direto para o passo 2, sem passar de novo pela apresentação
+  if(TOKEN){ const voltou=!!lsGet("mb_volta"); lsSet("mb_volta",""); await carregar(voltou||new URLSearchParams(location.search).has("cadastro")); }
   if(sb) sb.auth.onAuthStateChange((ev,sess)=>{ if(ev==="SIGNED_IN"&&sess&&!EU){ TOKEN=sess.access_token; lsSet("mb_volta",""); carregar(true); } });
 })();
 </script>

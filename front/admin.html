@@ -159,6 +159,16 @@
   .pc-dados span{ color:var(--mut); font-size:12.5px; display:block; }
   .it .tx small.mot{ color:var(--red); }
 
+  /* campanha dos motoqueiros */
+  .camp{ margin-bottom:12px; }
+  .camp .pc-topo{ padding:14px 15px 0; } .camp .pc-topo>b{ font-size:16px; overflow-wrap:anywhere; }
+  .camp .pc-pix{ padding:4px 15px 0; color:var(--mut); overflow-wrap:anywhere; }
+  .camp .funil{ grid-template-columns:repeat(4,minmax(0,1fr)); }
+  .camp .lst, .camp .vazio{ border-top:1px solid var(--line); }
+  .camp details.ajuda{ margin:0; padding:12px 15px; border-top:1px solid var(--line); }
+  .camp details .lst{ border:0; margin:6px -15px 0; }
+  .camp>.pc-acoes{ margin:0; padding:12px 15px; border-top:1px solid var(--line); }
+
   /* listas */
   .lst{ display:flex; flex-direction:column; }
   .it{ display:flex; align-items:center; gap:12px; padding:12px 15px; border-top:1px solid var(--line); min-width:0; }
@@ -255,7 +265,7 @@
   .tab th:first-child, .tab td:first-child{ text-align:left; }
   .tab thead th{ border-top:none; font-size:12.5px; color:var(--mut); font-weight:600; }
   .tab td small{ color:var(--mut); }
-  #semAnun{ scroll-margin-top:110px; }
+  #semAnun, #campMoto{ scroll-margin-top:110px; }
   details.ajuda{ margin:14px 2px 0; font-size:13px; color:var(--mut); }
   details.ajuda summary{ cursor:pointer; font-weight:600; color:var(--ink); }
   details.ajuda code{ display:block; margin:6px 0 10px; padding:8px 10px; background:var(--surface-2); border-radius:8px; overflow-wrap:anywhere; font-size:12px; color:var(--ink); }
@@ -267,6 +277,7 @@
     .aba .bol{ position:absolute; top:4px; left:calc(50% + 6px); }
     .cli .l2{ padding-left:0; gap:6px; } .cli .l2 .btn.sm{ padding:0 10px; } select.sel{ padding:0 6px; }
     .funil{ grid-template-columns:repeat(3,minmax(0,1fr)); row-gap:14px; } .funil .p b{ font-size:22px; }
+    .camp .funil{ grid-template-columns:repeat(2,minmax(0,1fr)); }
   }
   #semAnun .periodo, #semAnun select.sel{ max-width:100%; min-width:0; }
   @media (prefers-reduced-motion:reduce){ *{ animation:none !important; transition:none !important; } }
@@ -548,8 +559,8 @@ function telaClientes(){
       <div class="tx"><b>${esc(u.email||u.nome||String(u.id).slice(0,8))}</b>${u._s.tg}${u.is_admin?`<span class="tg v">admin</span>`:""}
         <small>entrou há ${relTempo(u.criado_em)}${ult}${usou}${vence}</small></div></div>
       <div class="l2"><select class="sel" aria-label="Plano de ${esc(u.email||"")}" onchange="setPlano('${esc(u.id)}',this.value)">${opts}</select>
-        <button class="btn ghost sm" type="button" onclick="darDias('${esc(u.id)}',7,'${esc(u.email||"")}')">${ic("presente")} +7 dias</button>
-        <button class="btn ghost sm" type="button" onclick="darDias('${esc(u.id)}',30,'${esc(u.email||"")}')">${ic("presente")} +30 dias</button></div></div>`; }).join("");
+        <button class="btn ghost sm" type="button" onclick="darDias('${esc(u.id)}',7)">${ic("presente")} +7 dias</button>
+        <button class="btn ghost sm" type="button" onclick="darDias('${esc(u.id)}',30)">${ic("presente")} +30 dias</button></div></div>`; }).join("");
   return `
     <h2 class="h2">Clientes <span class="m">${num(us.length)} cadastrados</span></h2>
     <div class="filtros"><label class="busca"><span class="sr-only">Procurar cliente</span>${ic("buscas")}
@@ -575,15 +586,16 @@ async function setPlano(uid,plano){
   try{ const r=await api(`/admin/usuario/${uid}/plano`,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({plano})});
     toast(r.ok?`Plano trocado para ${nomePlano(plano)}`:"Não deu certo. Tente de novo."); if(r.ok) carregar(); }catch(e){ toast("Não deu certo. Tente de novo."); }
 }
-async function darDias(uid,dias,email){
-  if(!confirm(`Dar ${dias} dias de PouPou+ de cortesia para ${email||"este cliente"}?`)) return;
+async function darDias(uid,dias){
+  const u=((D.usuarios&&D.usuarios.usuarios)||[]).find(x=>String(x.id)===uid)||{};
+  if(!confirm(`Dar ${dias} dias de PouPou+ de cortesia para ${u.email||"este cliente"}?`)) return;
   try{ const r=await api(`/admin/usuario/${uid}/dias`,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({dias})});
     const j=r.ok?await r.json():null;
     toast(j?`Pronto: PouPou+ até ${dataBR(j.plano_expira_em)}`:"Não deu certo. Tente de novo."); if(j) carregar(); }catch(e){ toast("Não deu certo. Tente de novo."); }
 }
 
 /* ===== PARCEIROS (programa de indicação com dinheiro) ===== */
-let PARC_SEL=null, PARC_FICHA=null, PARC_CARREGANDO=false;
+let PARC_SEL=null, PARC_FICHA=null, PARC_CARREGANDO=false, PARC_DA_CAMPANHA=false;
 const ST_PARC={ativo:["v","ativo"],em_analise:["a","em análise"],bloqueado:["r","bloqueado"]};
 const ST_COM={aguardando:["a","liberando"],liberado:["v","liberada"],retida:["r","em análise"],em_repasse:["v","no Pix"],paga:["v","paga"],estornada:["r","estornada"],cancelada:["c","não conta"],desconto:["r","desconto"],a_pagar:["a","a pagar"],pago:["v","pago"],cancelado:["c","desfeito"]};
 const tgS=(m,st)=>{ const x=m[st]||["c",st]; return `<span class="tg ${x[0]}">${esc(x[1])}</span>`; };
@@ -594,8 +606,8 @@ async function carregarParceiros(){
   const r=await api("/admin/parceiros"); D.parceiros=r.ok?await r.json():{erro:r.status};
   PARC_CARREGANDO=false; if(ABA==="parceiros") desenhar();
 }
-async function abrirParceiro(uid){ PARC_SEL=uid; PARC_FICHA=null; desenhar(); PARC_FICHA=await getJ(`/admin/parceiros/${uid}`); desenhar(); window.scrollTo({top:0}); }
-function fecharParceiro(){ PARC_SEL=null; PARC_FICHA=null; desenhar(); }
+async function abrirParceiro(uid,daCampanha){ PARC_SEL=uid; PARC_FICHA=null; PARC_DA_CAMPANHA=!!daCampanha; desenhar(); PARC_FICHA=await getJ(`/admin/parceiros/${uid}`); desenhar(); window.scrollTo({top:0}); }
+function fecharParceiro(){ PARC_SEL=null; PARC_FICHA=null; desenhar(); const el=PARC_DA_CAMPANHA&&$("#campMoto"); if(el) el.scrollIntoView({block:"start"}); }
 async function postP(path,body,okMsg){
   try{ const r=await api(path,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body||{})});
     const j=await r.json().catch(()=>({}));
@@ -616,8 +628,8 @@ function telaParceiros(){
       <small>CPF ${cpfFmt(r.cpf)} · ${r.qtd} comissão(ões) · fechado em ${dataBR(r.fechamento)}</small>
       <small>Pix ${TIPO_PIX[r.pix_tipo]||""}: <span class="pc-pix">${esc(r.pix_chave)}</span></small>
       <small>Confira no app do banco: o nome de quem recebe tem que ser <b style="display:inline;font-size:inherit">${esc(r.nome)}</b>.</small></div>
-      <div class="dir"><div class="pc-acoes"><button class="btn ghost sm" type="button" onclick="copiarTxt('${esc(r.pix_chave)}')">Copiar chave</button>
-      <button class="btn sm" type="button" onclick="marcarPago(${r.id},'${esc(r.nome)}',${r.valor})">Marcar pago</button>
+      <div class="dir"><div class="pc-acoes"><button class="btn ghost sm" type="button" onclick="copiarTxt(repDe(${r.id}).pix_chave)">Copiar chave</button>
+      <button class="btn sm" type="button" onclick="marcarPago(${r.id})">Marcar pago</button>
       <button class="btn ghost sm" type="button" onclick="desfazerPix(${r.id})">Desfazer</button></div></div></div>`;
   const linhaFeito=r=>`<div class="it"><div class="tx"><b>${esc(r.nome)}</b><small>${r.status==="pago"?`pago em ${dataBR(r.pago_em)} · código ${esc(r.codigo_pix||"—")}`:`fechado em ${dataBR(r.fechamento)}`}</small></div><div class="dir"><b class="num">${brl(r.valor)}</b>${tgS(ST_COM,r.status)}</div></div>`;
   const lista=listaMais("parc",d.parceiros,p=>`<button class="it" type="button" style="width:100%;background:none;border-left:0;border-right:0;border-bottom:0;font:inherit;color:inherit;text-align:left;cursor:pointer" onclick="abrirParceiro('${p.uid}')">
@@ -625,8 +637,8 @@ function telaParceiros(){
       <div class="dir"><b class="num">${brl(p.saldo.liberado)}</b>liberado · ${brl(p.saldo.pago)} pago</div></button>`,12);
   return `
     <div class="pc-topo"><h2 class="h2" style="margin:4px 2px 0">Programa de Parceiros <span class="m">R$ ${c.valores.join(" + R$ ")} por cliente · Pix dias 5 e 20</span></h2>
-      <button class="btn ${c.ativo?"ghost":""} sm" type="button" onclick="ligarCampanha(${!c.ativo})">${c.ativo?"Desligar a campanha":"Ligar a campanha"}</button></div>
-    ${c.ativo?"":`<div class="aviso warn" style="margin-top:10px">${ic("alerta")}<span class="tx">Campanha desligada<small>Ninguém novo entra e indicações novas não geram comissão. O que já foi conquistado continua sendo pago.</small></span></div>`}
+      <button class="btn ${c.ativo?"ghost":""} sm" type="button" onclick="ligarCampanha(${!c.ativo})">${c.ativo?"Desligar o programa":"Ligar o programa"}</button></div>
+    ${c.ativo?"":`<div class="aviso warn" style="margin-top:10px">${ic("alerta")}<span class="tx">Programa desligado<small>Ninguém novo entra e indicações novas não geram comissão. O que já foi conquistado continua sendo pago.</small></span></div>`}
     <div class="kpis" style="margin-top:14px">
       ${kpi("parceiros","Parceiros ativos",num(ativos),`${num(d.parceiros.length)} cadastrados`)}
       ${kpi("dinheiro","Liberado para pagar",brl(t.liberado),`próximo Pix: ${dataBR(d.proximo_pix)}`)}
@@ -649,7 +661,68 @@ function telaParceiros(){
       <div><label for="pmin">Pix mínimo (R$)</label><input id="pmin" type="number" step="1" min="0" value="${c.minimo}"></div>
       <div><button class="btn sm" type="button" style="width:100%;height:40px" onclick="salvarValores()">Salvar valores</button></div>
     </div></div>
-    <p class="aviso-info">Toda ação desta aba fica registrada na ficha do parceiro.</p>`;
+    <p class="aviso-info">Toda ação com um parceiro fica registrada na ficha dele.</p>
+    <h2 class="h2" id="campMoto">Campanha dos motoqueiros</h2>
+    ${telaCampanha(d.campanha,c.ativo)}`;
+}
+/* quem cadastra motoqueiros por um link só seu (api/recrutadores.py) */
+const recDe=id=>D.parceiros.campanha.recrutadores.find(r=>r.id===id);
+const qtd=(n,um,varios)=>`${num(n)} ${n===1?um:varios}`;
+function telaCampanha(c,programaLigado){
+  if(!c) return `<div class="card vazio">Não consegui carregar a campanha. Atualize a página.</div>`;
+  if(!c.disponivel) return `<div class="card vazio">A campanha ainda não está ligada no banco (as tabelas são criadas na publicação).</div>`;
+  const form=`<form class="pc-cfg" onsubmit="return criarRec(event)">
+      <div><label for="recNome">Nome de quem vai cadastrar</label><input id="recNome" maxlength="80" autocomplete="off" required minlength="2"></div>
+      <div><button class="btn sm" type="submit" style="width:100%;height:40px">Criar link</button></div></form>`;
+  const comDono=new Set(c.recrutadores.flatMap(r=>[...r.motoqueiros,...r.nao_terminaram]).map(m=>m.uid));
+  const livres=D.parceiros.parceiros.filter(p=>!comDono.has(p.uid));
+  return c.recrutadores.map(r=>cartaoRec(r,programaLigado,livres)).join("")
+    +(c.recrutadores.length?`<details class="ajuda"><summary>Criar link para outra pessoa</summary><div class="card" style="margin-top:8px">${form}</div></details>`:`<div class="card">${form}</div>`);
+}
+function cartaoRec(r,programaLigado,livres){
+  const t=r.total, aMao=r.motoqueiros.filter(m=>m.origem==="manual");
+  const n=(v,nome,sub)=>`<div class="p"><b class="num">${num(v)}</b><small>${nome}</small>${sub?`<span class="tx">${sub}</span>`:""}</div>`;
+  const linha=m=>`<button class="it" type="button" onclick="abrirParceiro('${m.uid}',true)"><span class="tx"><b>${esc(m.nome||m.email||"—")}${m.status&&m.status!=="ativo"?tgS(ST_PARC,m.status):""}${m.em_analise?`<span class="tg r">${m.em_analise} em análise</span>`:""}</b>
+      <small>desde ${dataBR(m.cadastrado_em)} · trouxe ${qtd(m.clientes,"cadastro","cadastros")}${m.assinantes?` · ${qtd(m.ativos,"ativo","ativos")} hoje · ${brl(m.pago)} pagos`:""}</small></span>
+      <span class="dir"><b class="num">${num(m.assinantes)}</b>${m.assinantes===1?"assinante":"assinantes"}</span></button>`;
+  return `<div class="card camp">
+    <div class="pc-topo"><b>${esc(r.nome)}${!programaLigado?`<span class="tg r">programa desligado</span>`:r.ativo?`<span class="tg v">link ligado</span>`:`<span class="tg c">link encerrado</span>`}</b>
+      <button class="btn sm" type="button" onclick="copiarTxt(recDe(${r.id}).link,'Link copiado')">Copiar link</button></div>
+    <div class="pc-pix">${esc(r.link.replace(/^https?:\/\//,""))}</div>
+    <div class="funil">
+      ${n(t.motoqueiros,t.motoqueiros===1?"motoqueiro cadastrado":"motoqueiros cadastrados",r.nao_terminaram.length?`+ ${num(r.nao_terminaram.length)} sem terminar`:"")}
+      ${n(t.trouxeram,t.trouxeram===1?"trouxe alguém":"trouxeram alguém",t.motoqueiros?`${pctDe(t.trouxeram,t.motoqueiros)} deles`:"")}
+      ${n(t.clientes,t.clientes===1?"cadastro trazido":"cadastros trazidos")}
+      ${n(t.assinantes,t.assinantes===1?"virou assinante":"viraram assinantes",t.assinantes?`${qtd(t.ativos,"ativo","ativos")} hoje · ${brl(t.pago)} pagos`:"")}
+    </div>
+    ${listaMais("camp"+r.id,r.motoqueiros,linha,10)||`<div class="vazio">Nenhum motoqueiro ainda.</div>`}
+    ${r.nao_terminaram.length?`<details class="ajuda"><summary>Entraram pelo link e não terminaram (${num(r.nao_terminaram.length)})</summary><div class="lst">${r.nao_terminaram.map(m=>`<div class="it"><div class="tx"><b>${esc(m.email||"conta apagada")}</b><small>entrou em ${dataBR(m.entrou_em)} às ${hora(m.entrou_em)}</small></div></div>`).join("")}</div></details>`:""}
+    ${livres.length||aMao.length?`<details class="ajuda"><summary>Colocar motoqueiro que não usou o link</summary>
+      ${livres.length?`<div class="pc-acoes" style="justify-content:flex-start;margin:8px 0 0"><select class="sel" id="livre${r.id}" aria-label="Escolher motoqueiro" style="max-width:100%;min-width:0">${livres.map(p=>`<option value="${p.uid}">${esc(p.nome)} · ${esc(p.email||p.codigo)}</option>`).join("")}</select>
+        <button class="btn sm" type="button" onclick="porNaCampanha(${r.id})">Colocar</button></div>`:""}
+      ${aMao.length?`<div class="lst">${aMao.map(m=>`<div class="it"><div class="tx"><b>${esc(m.nome||m.email)}</b><small>colocado à mão</small></div><button class="btn ghost sm" type="button" onclick="tirarDaCampanha(${r.id},'${m.uid}')">Tirar</button></div>`).join("")}</div>`:""}</details>`:""}
+    <div class="pc-acoes"><button class="btn ghost sm" type="button" onclick="planilhaRec(${r.id})">Baixar planilha</button>
+      <button class="btn ghost sm" type="button" onclick="nomeRec(${r.id})">Mudar nome</button>
+      <button class="btn ghost sm" type="button" onclick="ligarRec(${r.id})">${r.ativo?"Encerrar link":"Reabrir link"}</button></div></div>`;
+}
+function criarRec(ev){ ev.preventDefault(); postP("/admin/recrutadores",{nome:$("#recNome").value},"Link criado"); return false; }
+function nomeRec(id){ const nome=prompt("Nome da pessoa:",recDe(id).nome); if(nome) postP(`/admin/recrutadores/${id}`,{nome},"Nome trocado"); }
+function ligarRec(id){
+  const r=recDe(id);
+  if(!confirm(r.ativo?`Encerrar o link de ${r.nome}? Quem ainda não entrou por ele deixa de contar. O que já foi contado continua aqui.`:`Reabrir o link de ${r.nome}?`)) return;
+  postP(`/admin/recrutadores/${id}`,{ativo:!r.ativo},r.ativo?"Link encerrado":"Link reaberto");
+}
+function porNaCampanha(id){
+  const s=$("#livre"+id), p=D.parceiros.parceiros.find(x=>x.uid===s.value);
+  if(p&&confirm(`Colocar ${p.nome} como cadastrado por ${recDe(id).nome}?`)) postP(`/admin/recrutadores/${id}/motoqueiro`,{uid:p.uid},"Motoqueiro colocado");
+}
+function tirarDaCampanha(id,uid){
+  if(confirm("Tirar este motoqueiro da campanha? Ele continua parceiro.")) postP(`/admin/recrutadores/${id}/motoqueiro`,{uid,tirar:true},"Motoqueiro tirado");
+}
+function planilhaRec(id){
+  const r=recDe(id), dia=iso=>iso?new Date(iso).toLocaleDateString("pt-BR",FUSO):"";
+  baixarCsv(`motoqueiros-${r.codigo.toLowerCase()}`,[["Cadastrado por","Motoqueiro","E-mail","Entrou pelo link em","Cadastro terminado em","Situação","Cadastros trazidos","Viraram assinantes","Assinantes ativos hoje","Em análise","Total pago por eles"],
+    ...[...r.motoqueiros,...r.nao_terminaram].map(m=>[r.nome,m.nome,m.email,m.origem==="manual"?"colocado à mão":dia(m.entrou_em),dia(m.cadastrado_em),m.cadastrado_em?(ST_PARC[m.status]||["",m.status])[1]:"não terminou",m.clientes,m.assinantes,m.ativos,m.em_analise,reais(m.pago)])]);
 }
 function fichaParceiro(){
   const f=PARC_FICHA;
@@ -661,7 +734,8 @@ function fichaParceiro(){
     return `<div class="it"><div class="tx"><b>${esc(k.email||"—")}</b><small>${qual} · pago em ${dataBR(k.pago_em)} · libera ${dataBR(k.libera_em)} · MP ${esc(k.payment_id)}</small>${k.motivo?`<small class="mot">${esc(k.motivo)}</small>`:""}</div><div class="dir"><b class="num">${brl(k.valor)}</b>${tgS(ST_COM,st)}${ac}</div></div>`; },10);
   const clis=listaMais("fcli",f.clientes,c=>`<div class="it"><div class="tx"><b>${esc(c.email||"—")}</b><small>chegou em ${dataBR(c.vinculado_em)}${c.expira?` · vale até ${dataBR(c.expira)}`:""}</small></div><div class="dir">${esc(nomePlano(c.plano))}</div></div>`,10);
   const reps=listaMais("frep",f.repasses,r=>`<div class="it"><div class="tx"><b>${brl(r.valor)} · ${r.qtd} comissão(ões)</b><small>fechado em ${dataBR(r.fechamento)}${r.pago_em?` · pago em ${dataBR(r.pago_em)} · código ${esc(r.codigo_pix||"")}`:""}</small></div><div class="dir">${tgS(ST_COM,r.status)}</div></div>`);
-  const NOME_LOG={cadastro:"se cadastrou",troca_pix:"trocou a chave Pix",fechamento:"Pix montado",pix_pago:"Pix marcado como pago",pix_desfeito:"Pix desfeito",estorno:"estorno",status_ativo:"ativado",status_em_analise:"posto em análise",status_bloqueado:"bloqueado",comissao_reter:"comissão retida",comissao_liberar:"comissão liberada",comissao_cancelar:"comissão cancelada",comissao_retida:"comissão retida automaticamente",comissao_cancelada:"comissão cancelada automaticamente",vinculo_recusado:"indicação recusada"};
+  const NOME_LOG={cadastro:"se cadastrou",troca_pix:"trocou a chave Pix",fechamento:"Pix montado",pix_pago:"Pix marcado como pago",pix_desfeito:"Pix desfeito",estorno:"estorno",status_ativo:"ativado",status_em_analise:"posto em análise",status_bloqueado:"bloqueado",comissao_reter:"comissão retida",comissao_liberar:"comissão liberada",comissao_cancelar:"comissão cancelada",comissao_retida:"comissão retida automaticamente",comissao_cancelada:"comissão cancelada automaticamente",comissao_recuperada:"comissão que faltou, anotada depois",vinculo_recusado:"indicação recusada",recrutador_entrou:"entrou pelo link da campanha",recrutador_manual:"colocado na campanha",recrutador_tirado:"tirado da campanha",recrutador_recusado:"o link da campanha não valeu"};
+  const quemCad=((D.parceiros.campanha||{}).recrutadores||[]).find(r=>r.motoqueiros.some(m=>m.uid===p.uid));
   const logs=listaMais("flog",f.log,l=>{ const det=l.detalhe||{}; const tx=[det.motivo,det.valor!=null?brl(det.valor):null,det.codigo?`código ${det.codigo}`:null,det.de&&det.para&&typeof det.de==="string"?`${det.de} → ${det.para}`:null].filter(Boolean).join(" · ");
     return `<div class="it"><div class="tx"><b>${esc(NOME_LOG[l.acao]||l.acao)}</b><small>${dataBR(l.quando)} às ${hora(l.quando)}${l.quem?` · por ${esc(l.quem)}`:" · automático"}${tx?` · ${esc(tx)}`:""}</small></div></div>`; },8);
   return `<button class="btn ghost sm" type="button" onclick="fecharParceiro()">← Voltar para a lista</button>
@@ -672,6 +746,7 @@ function fichaParceiro(){
       <div><span>E-mail da conta</span>${esc(p.email||"—")}</div><div><span>CPF</span>${cpfFmt(p.cpf)}</div>
       <div><span>Chave Pix (${TIPO_PIX[p.pix_tipo]||""})</span><span class="pc-pix" style="color:var(--ink);font-size:13px">${esc(p.pix_chave)}</span></div>
       <div><span>Código / link</span>${esc(p.codigo)}</div><div><span>Parceiro desde</span>${dataBR(p.desde)}</div>
+      ${quemCad?`<div><span>Cadastrado por</span>${esc(quemCad.nome)}</div>`:""}
       <div><span>Aceitou as regras</span>${esc(p.termos)} em ${dataBR(p.aceitou_em)}</div>
       ${p.pix_alterado_em?`<div><span>Trocou a chave Pix</span>${dataBR(p.pix_alterado_em)}</div>`:""}
     </div>
@@ -687,9 +762,9 @@ function fichaParceiro(){
     <h2 class="h2">Histórico</h2><div class="card">${logs||`<div class="vazio">Nada registrado.</div>`}</div>`;
 }
 async function ligarCampanha(on){
-  if(!confirm(on?"Ligar a campanha? Pessoas novas poderão se cadastrar e as indicações voltam a gerar comissão."
-    :"Desligar a campanha? Ninguém novo entra e indicações novas não geram comissão. O que já foi conquistado continua sendo pago.")) return;
-  postP("/admin/parceiros/config",{ativo:on},on?"Campanha ligada":"Campanha desligada");
+  if(!confirm(on?"Ligar o programa de parceiros? Pessoas novas poderão se cadastrar e as indicações voltam a gerar comissão."
+    :"Desligar o programa de parceiros? Ninguém novo entra, nem pelo link dos motoqueiros, e indicações novas não geram comissão. O que já foi conquistado continua sendo pago.")) return;
+  postP("/admin/parceiros/config",{ativo:on},on?"Programa ligado":"Programa desligado");
 }
 function salvarValores(){
   const v=[+$("#pv1").value,+$("#pv2").value,+$("#pv3").value], dias=+$("#pdias").value, min=+$("#pmin").value;
@@ -702,8 +777,9 @@ async function montarPix(){
   if(j){ const pul=j.pulados.length?`\n\nFicaram para a próxima:\n${j.pulados.map(x=>`• ${x.nome}: ${x.motivo}`).join("\n")}`:"";
     alert(j.criados.length?`${j.criados.length} Pix montado(s), total ${brl(j.total)}.${pul}`:`Nenhum Pix para montar agora.${pul}`); }
 }
-function marcarPago(id,nome,valor){
-  const cod=prompt(`Você já fez o Pix de ${brl(valor)} para ${nome}?\nCole aqui o código da transação (está no comprovante):`);
+const repDe=id=>(D.parceiros.repasses||[]).find(r=>r.id===id)||{};
+function marcarPago(id){
+  const r=repDe(id), cod=prompt(`Você já fez o Pix de ${brl(r.valor)} para ${r.nome}?\nCole aqui o código da transação (está no comprovante):`);
   if(cod===null) return; postP(`/admin/parceiros/repasse/${id}/pago`,{codigo:cod},"Pix marcado como pago");
 }
 function desfazerPix(id){
@@ -721,14 +797,18 @@ function acaoCom(id,acao){
   else if(!confirm("Liberar esta comissão? Ela entra no próximo Pix.")) return;
   postP(`/admin/parceiros/comissao/${id}`,{acao,motivo:mot},"Comissão atualizada");
 }
-async function copiarTxt(t){ try{ await navigator.clipboard.writeText(t); toast("Chave copiada"); }catch(e){ prompt("Copie a chave:",t); } }
+async function copiarTxt(t,ok){ try{ await navigator.clipboard.writeText(t); toast(ok||"Chave copiada"); }catch(e){ prompt("Copie:",t); } }
+// planilha CSV. Texto que começa com = + - @ ganha um apóstrofo, senão o Excel roda como fórmula
+function baixarCsv(nome,linhas){
+  const q=v=>{ const s=String(v==null?"":v); return `"${(/^[=+\-@\t\r]/.test(s)?"'"+s:s).replace(/"/g,'""')}"`; };
+  const a=document.createElement("a"); a.href=URL.createObjectURL(new Blob(["\ufeff"+linhas.map(l=>l.map(q).join(";")).join("\r\n")],{type:"text/csv;charset=utf-8"}));
+  a.download=`${nome}-${new Date().toISOString().slice(0,10)}.csv`; a.click(); setTimeout(()=>URL.revokeObjectURL(a.href),2000);
+}
+const reais=v=>Number(v||0).toFixed(2).replace(".",",");
 function baixarPlanilha(){
   const rs=(D.parceiros.repasses||[]).filter(r=>r.status==="a_pagar");
-  const q=v=>`"${String(v==null?"":v).replace(/"/g,'""')}"`;
-  const linhas=[["Nome","CPF","Tipo da chave","Chave Pix","Valor","Comissões","Fechamento"].map(q).join(";"),
-    ...rs.map(r=>[r.nome,cpfFmt(r.cpf),TIPO_PIX[r.pix_tipo]||r.pix_tipo,r.pix_chave,String(r.valor.toFixed(2)).replace(".",","),r.qtd,dataBR(r.fechamento)].map(q).join(";"))];
-  const a=document.createElement("a"); a.href=URL.createObjectURL(new Blob(["﻿"+linhas.join("\r\n")],{type:"text/csv;charset=utf-8"}));
-  a.download=`pix-parceiros-${new Date().toISOString().slice(0,10)}.csv`; a.click(); setTimeout(()=>URL.revokeObjectURL(a.href),2000);
+  baixarCsv("pix-parceiros",[["Nome","CPF","Tipo da chave","Chave Pix","Valor","Comissões","Fechamento"],
+    ...rs.map(r=>[r.nome,cpfFmt(r.cpf),TIPO_PIX[r.pix_tipo]||r.pix_tipo,r.pix_chave,reais(r.valor),r.qtd,dataBR(r.fechamento)])]);
 }
 
 /* ===== DINHEIRO ===== */

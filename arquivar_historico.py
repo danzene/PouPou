@@ -5,15 +5,20 @@ Uso:  python arquivar_historico.py [pasta]        (padrão: Documentos/PouPou - 
 Cada precos-AAAA-MM.csv.gz abre no Excel e traz tudo: produto, código de barras, marca, categoria, mercado,
 cidade, preço e data. Não há nenhum dado de cliente.
 Mês já fechado e conferido não é refeito; o mês atual é refeito a cada vez.
+
+Também guarda, em OUTRA pasta (Documentos/PouPou - copia dos parceiros), uma cópia por dia de quem cada parceiro e
+cada motoqueiro da campanha trouxe. Essa tem nome e e-mail de gente: nunca vai junto com os preços.
 """
 from __future__ import annotations
 
 import csv
 import gzip
 import hashlib
+import io
 import json
 import os
 import sys
+import zipfile
 from datetime import datetime, timezone
 from decimal import Decimal
 from pathlib import Path
@@ -33,6 +38,48 @@ FRESCOS = """SELECT h.coletado_em AS data, h.cod_interno AS codigo, h.nome_norm 
  h.preco, h.mercado_id FROM pereciveis_hist h LEFT JOIN mercados m ON m.id = h.mercado_id
  WHERE h.coletado_em >= '{ini}' AND h.coletado_em < '{fim}' ORDER BY h.coletado_em, h.mercado_id, h.cod_interno"""
 TABELAS = {"precos": ("precos_hist", PRECOS), "frescos": ("pereciveis_hist", FRESCOS)}
+
+# a cópia dos parceiros não leva CPF nem chave Pix de propósito: não são precisos para refazer as contas
+PASTA_PARCEIROS = Path.home() / "Documents" / "PouPou - copia dos parceiros"
+PARCEIROS = {
+    "recrutadores": "SELECT * FROM recrutadores ORDER BY id",
+    "recrutador_motoqueiros": "SELECT m.*, u.email FROM recrutador_motoqueiros m LEFT JOIN auth.users u ON u.id = m.uid "
+                              "ORDER BY m.entrou_em, m.uid",
+    "parceiros": "SELECT p.uid, p.codigo, p.nome, u.email, p.status, p.motivo_status, p.termos_versao, p.aceitou_termos_em, "
+                 "p.criado_em FROM parceiros p LEFT JOIN auth.users u ON u.id = p.uid ORDER BY p.criado_em, p.uid",
+    "parceiro_indicados": "SELECT i.*, u.email FROM parceiro_indicados i LEFT JOIN auth.users u ON u.id = i.cliente_uid "
+                          "ORDER BY i.vinculado_em, i.cliente_uid",
+    "parceiro_comissoes": "SELECT id, parceiro_uid, cliente_uid, payment_id, tipo, parcelas, parcela_ini, valor, pago_em, "
+                          "libera_em, status, motivo, repasse_id, criado_em FROM parceiro_comissoes ORDER BY id",
+    "parceiro_repasses": "SELECT id, parceiro_uid, nome, valor, qtd, status, codigo_pix, fechamento, criado_em, pago_em "
+                         "FROM parceiro_repasses ORDER BY id",
+    "pagamentos": "SELECT e.payment_id, e.topico, e.status, e.uid, e.plano_alvo, e.valor, e.processado_em FROM mp_eventos e "
+                  "JOIN parceiro_indicados i ON i.cliente_uid = e.uid ORDER BY e.id",
+}
+
+
+def copia_parceiros(conn, pasta):
+    """Um .zip por dia com uma planilha por tabela. Lê de volta e confere com o banco antes de valer."""
+    pasta.mkdir(parents=True, exist_ok=True)
+    final = pasta / f"parceiros-{datetime.now():%Y-%m-%d}.zip"
+    parcial, n = final.with_suffix(".parcial"), {}
+    with conn.transaction():
+        conn.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY")
+        with zipfile.ZipFile(parcial, "w", zipfile.ZIP_DEFLATED) as z:
+            for nome, sql in PARCEIROS.items():
+                if nome != "pagamentos" and conn.execute("SELECT to_regclass(%s)", (f"public.{nome}",)).fetchone()[0] is None:
+                    continue   # tabela ainda não criada
+                n[nome] = conn.execute(f"SELECT count(*) FROM ({sql}) t").fetchone()[0]
+                with conn.cursor().copy(f"COPY ({sql}) TO STDOUT WITH (FORMAT csv, HEADER, DELIMITER ';')") as c:
+                    z.writestr(f"{nome}.csv", b"\xef\xbb\xbf" + b"".join(bytes(b) for b in c))
+    with zipfile.ZipFile(parcial) as z:
+        lido = {nome: sum(1 for _ in csv.DictReader(io.TextIOWrapper(z.open(f"{nome}.csv"), "utf-8-sig", newline=""), delimiter=";"))
+                for nome in n}
+    if lido != n:
+        parcial.unlink()
+        raise RuntimeError(f"banco {n}, arquivo {lido}")
+    os.replace(parcial, final)
+    print(f"{final.name}: {n}, conferido")
 
 
 def meses(conn, tabela):
@@ -87,6 +134,10 @@ def main():
     feito = json.loads(indice.read_text("utf-8")) if indice.exists() else {}
     agora = datetime.now(timezone.utc).strftime("%Y-%m")
     conn = psycopg.connect(os.environ["DATABASE_URL"], autocommit=True, prepare_threshold=None)
+    try:
+        copia_parceiros(conn, PASTA_PARCEIROS)
+    except Exception as e:  # noqa: BLE001 — a cópia dos preços segue de qualquer jeito
+        print(f"ERRO na cópia dos parceiros: {e}")
     for nome, (tabela, _) in TABELAS.items():
         for mes in meses(conn, tabela):
             chave, arq = f"{nome}-{mes}", pasta / f"{nome}-{mes}.csv.gz"

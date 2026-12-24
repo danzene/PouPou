@@ -2933,17 +2933,16 @@ function reabrir(){
   if(catAtiva && catAtiva.indexOf("fresco")!==0){ const c=categorias.find(x=>x.slug===catAtiva); if(c) loadCategoria(c.slug,c.nome); }
 }
 // Cobrança REAL: cria o pagamento no Mercado Pago e redireciona pro checkout (init_point).
-//   mensal + 'cartao' -> assinatura que renova sozinha; anual + 'pix' -> pagamento único com bônus;
-//   anual + 'parcelado' -> pagamento único no cartão, à vista ou parcelado (não renova).
+//   mensal + 'cartao' -> assinatura que renova sozinha; mensal + 'pix' -> 30 dias, não renova;
+//   anual + 'pix' -> pagamento único com bônus; anual + 'parcelado' -> cartão, à vista ou parcelado (não renova).
 async function assinarAgora(plano, metodo){
   if(!estaLogado()){ abrirLogin(()=>assinarAgora(plano,metodo),"entrar"); return; }
   if(planoIncerto()){ await carregarPerfil(); atualizarContaUI();   // nunca cobrar quem já paga por falha de conexão
     if(planoIncerto()){ toast("Não conseguimos confirmar seu plano agora — tente de novo em instantes."); return; }
     if(assinanteAtivo()){ toast("Você já é assinante do PouPou+ 🎉"); loadPerfil(); return; } }
   plano=(plano==="anual")?"anual":"mensal";
-  metodo=(metodo==="cartao"||metodo==="parcelado")?metodo:"pix";
-  if(plano==="mensal") metodo="cartao";   // mensal é só no cartão (renova sozinho)
-  else if(metodo==="cartao") metodo="parcelado";
+  // no cartão, o mensal é assinatura e o anual é pagamento único
+  metodo=(metodo==="cartao"||metodo==="parcelado")?(plano==="mensal"?"cartao":"parcelado"):"pix";
   const btns=[...document.querySelectorAll(".btn-pay")]; btns.forEach(b=>b.disabled=true);
   const solta=()=>btns.forEach(b=>b.disabled=false);
   try{
@@ -3248,8 +3247,11 @@ function loadPerfil(secao, manterPlanos){
     ? `à vista ou em até ${OFERTA.parcelas}x${OFERTA.semJuros?` de ${brl(OFERTA.parcela)} sem juros`:""}` : "à vista";
   const payBtns = selMensal ? `
       <button class="btn-primary btn-pay" type="button" onclick="assinarAgora('mensal','cartao')">${ic("crown")} Assinar por ${PRECO_MENSAL}/mês no cartão</button>
-      ${regra("Renova sozinho todo mês. Cancele quando quiser, no app, e o acesso segue até o fim do mês pago."," da primeira cobrança")}
-      <p class="fine">Quer pagar no Pix? Escolha o plano Anual${bonusTxt?` e ganhe ${bonusTxt.slice(1)}`:""}. Via Mercado Pago.</p>` : `
+      <p class="fine">Renova sozinho todo mês. Cancele quando quiser, no app.</p>
+      <div class="ou-pay">ou</div>
+      <button class="btn-ghost btn-pay pix-btn" type="button" onclick="assinarAgora('mensal','pix')">Pagar ${PRECO_MENSAL} no Pix</button>
+      <p class="fine">Vale 30 dias. Não renova sozinho.</p>
+      ${regra("Pagamento pelo Mercado Pago."," da primeira cobrança no cartão ou do Pix")}` : `
       <div class="pix-dest">
         <span class="pix-tag">${ic("star")} Melhor para você</span>
         <div class="pix-h"><b>Pix à vista</b><span>${PRECO_ANUAL}</span></div>
@@ -3309,7 +3311,7 @@ function loadPerfil(secao, manterPlanos){
     const cta = trialAvail
       ? `<button class="pr-btn" type="button" onclick="desbloquear(this)">Começar ${trialDiasOferta()} dias grátis</button>`
       : `<button class="pr-btn" type="button" onclick="abrirPlanosMensal()">Assinar por ${PRECO_MENSAL}/mês</button>`;
-    const micro = trialAvail ? "Sem cartão de crédito · sem compromisso" : `Mensal no cartão, cancele quando quiser · anual no Pix ou ${OFERTA.parcelas>1?`em até ${OFERTA.parcelas}x`:"à vista"} no cartão`;
+    const micro = trialAvail ? "Sem cartão de crédito · sem compromisso" : "Mensal ou anual, no Pix ou no cartão";
     // cartão autorizado no MP mas sem período pago (1ª cobrança em processamento OU renovação
     // recusada — daqui não dá pra saber qual): texto neutro e o "cancelar" desta assinatura, senão
     // a pessoa ficava presa (o servidor não abre uma 2ª). Vale também no teste grátis.
@@ -3945,7 +3947,7 @@ $("#btnCesta").addEventListener("click",loadCesta);
     try{ const {data}=await sb.auth.getSession(); SESSAO=data.session||null;
       // entrou pelo Google na página de Parceiros e o login voltou para cá: devolve para /parceiros
       const volta=lsGet("mb_volta",""); if(volta) lsSet("mb_volta","");
-      if(SESSAO && /^\/parceiros\|\d+$/.test(volta) && Date.now()-(+volta.split("|")[1])<15*60*1000){ location.replace("/parceiros"); return; }
+      if(SESSAO && /^\/parceiros\|\d+$/.test(volta) && Date.now()-(+volta.split("|")[1])<15*60*1000){ location.replace("/parceiros?cadastro"); return; }
       if(SESSAO) await carregarPerfil(); }catch(e){}
     oauthRetorno = lsGet("mb_oauth_pending","")==="1"; if(oauthRetorno) lsSet("mb_oauth_pending","");
     sb.auth.onAuthStateChange((_ev,sess)=>{ SESSAO=sess||null; atualizarContaUI(); if(sess) talvezVincularIndicacao();

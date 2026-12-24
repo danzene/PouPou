@@ -932,6 +932,18 @@ def garantir_parceiros(conn) -> None:
         conn._c.execute(PARCEIROS_SQL.read_text(encoding="utf-8"))
 
 
+def garantir_recrutadores(conn) -> None:
+    """Tabelas da campanha dos motoqueiros (supabase/recrutadores.sql): só Postgres, só na publicação
+    (ddl_liberado) e só se ainda não existirem."""
+    if not isinstance(conn, _PgConn) or not ddl_liberado():
+        return
+    if conn.execute("SELECT to_regclass('public.recrutador_motoqueiros') AS t").fetchone()["t"] is not None:
+        return
+    with conn._c.transaction():   # tudo junto: tabelas + RLS + REVOKE
+        conn.execute("SET LOCAL lock_timeout = '5s'")
+        conn._c.execute(PARCEIROS_SQL.with_name("recrutadores.sql").read_text(encoding="utf-8"))
+
+
 # ---------------------------------------------------------------------------
 # Painel /gestao: o que as pessoas buscam (termo + quantos resultados vieram, 1 linha por
 # termo por dia — sem quem buscou) e a saúde de cada mercado por dia (o checar_saude.py

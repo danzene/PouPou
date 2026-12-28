@@ -943,6 +943,15 @@
     border:1px solid var(--yellow); border-radius:var(--r-btn); padding:10px 14px; margin-bottom:14px; }
   :root[data-theme="dark"] .trial-banner{ color:var(--yellow); }
   .trial-banner svg{ width:16px; height:16px; }
+  /* "seu PouPou+ acaba em N dias": 1x por dia, só pra quem não renova sozinho */
+  .aviso-vence{ display:grid; grid-template-columns:1fr auto 34px; align-items:center; margin:0 0 16px; padding:8px 14px 14px 16px;
+    background:var(--yellow-soft); border:1px solid var(--yellow); border-radius:16px; color:var(--ink); }
+  .aviso-vence[hidden]{ display:none; }
+  .aviso-vence b{ grid-column:1/3; font-family:var(--disp); font-size:17px; font-weight:800; letter-spacing:-.01em; line-height:1.25; text-wrap:balance; }
+  .aviso-vence small{ padding-right:12px; font-size:13.5px; line-height:1.35; color:var(--mut); }
+  .aviso-vence .x{ width:44px; height:44px; margin:-4px -10px -4px 0; background:none; border:none; color:var(--mut); font-size:17px; line-height:1; cursor:pointer; border-radius:10px; }
+  .aviso-vence .ir{ grid-column:2/4; height:44px; padding:0 20px; background:var(--green); color:var(--on-green); border:none; border-radius:var(--r-btn); font-family:var(--body); font-size:15px; font-weight:700; cursor:pointer; }
+  .aviso-vence .ir:hover{ background:var(--green-press); }
   .pw-fine{ font-size:11.5px; color:var(--mut); margin-top:2px; }
   .pf-sair{ margin-top:14px; width:100%; height:40px; border:1px solid var(--line); background:var(--surface); color:var(--mut); border-radius:var(--r-btn); cursor:pointer; font-weight:600; font-size:13.5px; }
   .pf-sair:hover{ color:var(--ink); border-color:var(--line-2); } .pf-sair.entrar{ border-color:var(--green); color:var(--green-dark); }
@@ -1460,6 +1469,7 @@
       radial-gradient(240px 120px at 100% 0%, rgba(244,185,66,.35), transparent 70%),
       linear-gradient(120deg,#a11d1a 0%,#cf3a2c 55%,#9c1c19 100%);
     box-shadow:0 16px 32px -20px rgba(161,29,26,.9); transition:transform .12s; }
+  .aviso-vence:not([hidden]) ~ .natal-faixa{ display:none !important; }   /* uma faixa por vez */
   .natal-faixa:active{ transform:scale(.985); }
   .natal-faixa .ic{ font-size:32px; line-height:1; filter:drop-shadow(0 2px 4px rgba(0,0,0,.25)); }
   .natal-faixa .tx{ min-width:0; }
@@ -1541,6 +1551,10 @@
   <div class="subcats" id="subcats" hidden></div>
 </div>
 <main id="conteudo">
+  <div class="aviso-vence" id="avisoVence" role="status" hidden>
+    <b></b><button type="button" class="x" aria-label="Fechar aviso" onclick="avisoVenceVisto()">✕</button>
+    <small>Renovando agora, você não perde nenhum dia.</small><button type="button" class="ir" onclick="avisoVenceVisto();abrirPlanosMensal(true)">Renovar</button>
+  </div>
   <button type="button" class="natal-faixa" onclick="faixaNatalVista();loadNatal()">
     <span class="ic" aria-hidden="true">🎄</span>
     <span class="tx"><b>Especial de Natal</b><small>Panetone, peru, bacalhau e espumante: onde sai mais barato</small></span>
@@ -2195,8 +2209,9 @@ function render(lista,contexto){
 async function loadCategoria(slug,nome){ catAtiva=slug; marcarNav();
   saida.innerHTML=esqueleto(6); ctx.textContent="";
   try{ const d=await fetchAuth(`${API}/categoria/${slug}?limite=60`).then(r=>r.json());
+    if(catAtiva!==slug) return;   // a pessoa já abriu outra tela (ex.: a de pagamento): não entra por cima
     render(d.produtos,`${d.produtos.length} produtos em ${d.categoria.nome}`);
-  }catch(e){ saida.innerHTML=`<p class="state">Erro ao carregar.</p>`; } }
+  }catch(e){ if(catAtiva===slug) saida.innerHTML=`<p class="state">Erro ao carregar.</p>`; } }
 let BUSCA_Q="", BUSCA_TIPOS=[], BUSCA_LOG_T=null;
 function buscaTipo(btn){ loadBusca(BUSCA_Q, btn.dataset.t||null); }
 function barraTipos(ativo){ // "Todos · Longa vida · Condensado · Em pó…" (vem do servidor, a partir dos resultados)
@@ -2754,8 +2769,9 @@ let PLANO_SEL="anual";    // plano escolhido no card de assinatura (mensal|anual
 let PF_PLANOS_ABERTO=false;   // revelação progressiva: preços/pagamento só aparecem ao "Gerenciar"
 function setPlanoSel(p){ PLANO_SEL=(p==="anual")?"anual":"mensal"; loadPerfil(undefined,true); }
 // botão "Assinar por R$ 9,90/mês": abre os planos já no MENSAL (o preço do botão bate com o que aparece)
-function abrirPlanosMensal(){ PLANO_SEL="mensal"; PF_PLANOS_ABERTO=true; loadPerfil(undefined,true);
-  const box=document.getElementById("pf2Planos"); if(box) box.scrollIntoView({behavior:"smooth",block:"nearest"}); }
+// direto: vem de outra tela (aviso "Renovar"), então pula pros botões sem animação
+function abrirPlanosMensal(direto){ PLANO_SEL="mensal"; PF_PLANOS_ABERTO=true; loadPerfil(undefined,true);
+  const box=document.getElementById("pf2Planos"); if(box) box.scrollIntoView({behavior:direto?"instant":"smooth",block:"nearest"}); }
 
 function lsGet(k,d){ try{ const v=localStorage.getItem(k); return v==null?d:v; }catch(e){ return d; } }
 function lsSet(k,v){ try{ localStorage.setItem(k,v); }catch(e){} }
@@ -2798,7 +2814,26 @@ function assinanteAtivo(){
 }
 function acessoPremium(){ return assinanteAtivo() || trialAtivo(); }
 function trialJaUsado(){ return !!PERFIL.trial_usado; }
-function atualizarContaUI(){ const b=$("#btnConta"); if(b) b.classList.toggle("pro",acessoPremium()); atualizarHeroCTA(); }
+function atualizarContaUI(){ const b=$("#btnConta"); if(b) b.classList.toggle("pro",acessoPremium()); atualizarHeroCTA(); avisoVence(); }
+// aviso "seu PouPou+ acaba em N dias": some no toque e volta no dia seguinte (como a faixa do Natal). Só pra quem
+// NÃO renova sozinho (Pix, pagamento único); fica de fora o cartão ativo e quem cancelou o cartão por vontade própria.
+const AVISO_VENCE_DIAS=5;
+let AVISO_VENCE_VISTO="";
+const diasAte=d=>{ const dia=x=>new Date(x.getFullYear(),x.getMonth(),x.getDate()); return Math.round((dia(new Date(d))-dia(new Date()))/864e5); };
+const quandoVence=d=>{ const n=diasAte(d); return n<=0?"hoje":n===1?"amanhã":`em ${n} dias`; };
+const hojeDaConta=()=>`${new Date().toDateString()}|${SESSAO?SESSAO.user.id:""}`;
+function avisoVenceDevido(){ const exp=PERFIL.plano_expira_em;
+  return PERFIL_OK && estaLogado() && assinanteAtivo() && !!exp && !["authorized","cancelled"].includes(PERFIL.mp_status)
+    && diasAte(exp)<=AVISO_VENCE_DIAS && ![AVISO_VENCE_VISTO,lsGet("mb_vence_visto","")].includes(hojeDaConta()); }
+function avisoVence(){ const el=$("#avisoVence"); if(!el) return;
+  const mostra=avisoVenceDevido();
+  if(mostra) el.querySelector("b").textContent=`Seu PouPou+ acaba ${quandoVence(PERFIL.plano_expira_em)}`;
+  el.hidden=!mostra; }
+function avisoVenceVisto(){ AVISO_VENCE_VISTO=hojeDaConta(); lsSet("mb_vence_visto",AVISO_VENCE_VISTO); avisoVence(); }
+// app aberto em 2º plano há dias: relê a conta ao voltar (pode ter virado o dia ou a pessoa já ter renovado)
+document.addEventListener("visibilitychange",async()=>{ const el=$("#avisoVence");
+  if(document.visibilityState!=="visible" || !estaLogado() || !(avisoVenceDevido() || (el && !el.hidden))) return;
+  await carregarPerfil(); atualizarContaUI(); });
 // "Testar grátis por N dias" no topo: só pra quem ainda não tem conta (some ao entrar, volta ao sair)
 function atualizarHeroCTA(){
   const box=$("#heroCta"); if(!box) return;
@@ -2983,17 +3018,25 @@ async function tratarRetornoPagamento(){
   const pg=qp.get("pagamento");
   if(!pg) return;
   history.replaceState({}, "", location.pathname);   // limpa a query da URL
+  if(pg==="sucesso"||pg==="pendente") avisoVenceVisto();   // acabou de pagar: hoje não lembra de novo
   if(pg==="sucesso"){
     let ok=acessoPremium();
     for(let i=0;i<5 && !ok;i++){ await new Promise(r=>setTimeout(r,2000)); await carregarPerfil(); ok=acessoPremium(); }
     toast(ok?"PouPou+ ativo ✓ 🎉":"Pagamento recebido — liberando em instantes…");
     atualizarContaUI();
+    if(ok) relerValidade();   // sem await: não segura a abertura do app
   } else if(pg==="pendente"){
     toast("Pagamento pendente — o Pix pode levar alguns minutos.");
   } else {
     toast("Pagamento não concluído.");
   }
 }
+
+// quem renova ainda com dias sobrando já tinha acesso: relê a conta até a data nova aparecer (o aviso do MP pode demorar)
+async function relerValidade(){ const antes=PERFIL.plano_expira_em;
+  for(const seg of [3,5,10]){ await new Promise(r=>setTimeout(r,seg*1000)); if(!SESSAO) return;
+    await carregarPerfil(); if(PERFIL.plano_expira_em===antes) continue;
+    atualizarContaUI(); if(document.querySelector(".pf2")) loadPerfil(undefined,true); return; } }
 
 /* ------- login no clímax (modal; NÃO é a primeira tela) ------- */
 let _authCb=null, _authModo="entrar", _authVolta=null;
@@ -3286,7 +3329,7 @@ function loadPerfil(secao, manterPlanos){
     const dias = exp ? Math.max(0, Math.ceil((exp.getTime()-Date.now())/864e5)) : null;
     const plusBody = recorrente
       ? `<p class="pf2-plus-sub">Renova automático no cartão${exp?(dias>0?` · acesso garantido até <b>${dataAte(exp)}</b>`:" · a próxima cobrança está a caminho"):""}. Obrigado por apoiar 💚</p>`
-      : (dias!=null ? `<p class="pf2-plus-sub">Acesso ativo — vence em <b>${dias} dia(s)</b>.</p>` : `<p class="pf2-plus-sub">Tudo liberado. Obrigado por apoiar 💚</p>`);
+      : (dias!=null ? `<p class="pf2-plus-sub">Acesso ativo — vence <b>${quandoVence(exp)}</b>.</p>` : `<p class="pf2-plus-sub">Tudo liberado. Obrigado por apoiar 💚</p>`);
     const plusReveal = recorrente
       ? `<button class="btn-ghost" type="button" onclick="cancelarAssinatura()">Cancelar renovação automática</button>`
       : `<div class="pf2-renew-lbl">Renovar / mudar plano</div>${seletor}${payBtns}`;
@@ -3981,8 +4024,8 @@ $("#btnCesta").addEventListener("click",loadCesta);
   }
   try{ const d=await fetch(`${API}/categorias`).then(r=>r.json());
     categorias=d.categorias; renderCats();
-    const p=categorias.find(c=>c.disponivel); if(p) loadCategoria(p.slug,p.nome);
-  }catch(e){ saida.innerHTML=`<p class="state">Não consegui carregar as categorias.</p>`; }
+    const p=categorias.find(c=>c.disponivel); if(p && !saida.childElementCount) loadCategoria(p.slug,p.nome);   // já tocou em algo ("Renovar", Minha conta…): fica na tela dela
+  }catch(e){ if(!saida.childElementCount) saida.innerHTML=`<p class="state">Não consegui carregar as categorias.</p>`; }
   try{ const f=await fetch(`${API}/frescos/categorias`).then(r=>r.json());
     renderFrescos(f.categorias);
   }catch(e){}

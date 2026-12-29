@@ -27,7 +27,7 @@ from typing import Iterator
 
 import httpx
 
-from .base import (Coletor, ItemColeta, ItemPerecivel, MercadoIndisponivel,
+from .base import (Coletor, ItemColeta, MercadoIndisponivel,
                    perecivel_se_fresco)
 from .vtex import ean_valido
 

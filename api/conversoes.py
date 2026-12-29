@@ -38,14 +38,6 @@ def external_id(uid) -> str | None:
     return hashlib.sha256(str(uid).encode("utf-8")).hexdigest() if uid else None
 
 
-def meta_ligado() -> bool:
-    return bool(os.getenv("META_CAPI_TOKEN", "").strip())
-
-
-def ga4_ligado() -> bool:
-    return bool(os.getenv("GA4_API_SECRET", "").strip())
-
-
 def enviar_meta(evento: str, event_id: str, quando_ts=None, user_data: dict | None = None,
                 custom_data: dict | None = None, timeout: float | None = None) -> bool:
     """1 evento para a API de Conversões do Meta. True = o Meta aceitou. Nunca levanta erro.

@@ -9,6 +9,7 @@ Alarme, por mercado ativo de config/mercados.json:
 - nenhum preço no banco;
 - última coleta há mais de MAX_HORAS (30h: toda coleta roda ao menos 1x/dia);
 - banco passando de AVISO_MB (aviso antecipado do limite do Supabase);
+- cópia de segurança no PC (arquivar_historico.py) parada há 3 dias ou mais: avisa a cada 3 dias;
 - menos de MIN_PCT (50%) do catálogo vivo (visto em 7 dias) confirmado nas últimas 24h —
   a mesma conta da "saúde da coleta" do /gestao.
 
@@ -19,7 +20,6 @@ from __future__ import annotations
 
 import json
 import logging
-import sys
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
@@ -82,6 +82,15 @@ def main() -> int:
             problemas.append(f"Banco com {mb} MB (limite grátis: {LIMITE_MB} MB): reduzir ou planejar o plano pago")
     except Exception:  # noqa: BLE001
         log.exception("não consegui ver o tamanho do banco (segue)")
+
+    try:
+        r = conn.execute("SELECT valor FROM app_config WHERE chave = 'copia_pc'").fetchone()
+        parada = (agora - datetime.fromisoformat(r["valor"])).days if r else 0
+        log.info("cópia de segurança no PC: %s", r["valor"] if r else "ainda não começou")
+        if parada >= 3 and parada % 3 == 0:
+            problemas.append(f"Cópia de segurança no PC parada há {parada} dias (o PC está ligado e com internet?)")
+    except Exception:  # noqa: BLE001
+        log.exception("não consegui ver a cópia de segurança (segue)")
 
     try:
         database.garantir_painel(conn)

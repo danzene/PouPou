@@ -6,4 +6,3 @@ REM (MercadoBarato-VipTenda, a cada 8h) pra nao ficarem 1 dia atrasados no fim d
 REM crawl VTEX. Historico so grava mudanca de preco (dedup no inserir_preco).
 cd /d "%~dp0"
 ".venv\Scripts\python.exe" coletar.py enxuto dalben taquaral tenda spani
-".venv\Scripts\python.exe" notificar_alertas.py

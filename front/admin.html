@@ -319,7 +319,7 @@
     <main id="painel"><div class="estado">Carregando…</div></main>
   </div>
 
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script src="/vendor/supabase.js"></script>
 <script>
 const API="";
 const SUPABASE_URL="https://ijtnozcomqzxfaidurso.supabase.co";
@@ -731,10 +731,10 @@ function fichaParceiro(){
   const coms=listaMais("fcom",f.comissoes,k=>{ let st=k.status; if(st==="aguardando"&&new Date(k.libera_em).getTime()<=agora) st="liberado"; if(k.tipo==="desconto") st="desconto";
     const qual=k.tipo==="desconto"?"desconto de estorno":(k.parcelas===3?"anual (1º ao 3º)":`${k.parcela_ini}º pagamento`);
     const ac=["aguardando","retida"].includes(k.status)&&k.tipo==="comissao"?`<div class="pc-acoes">${k.status==="retida"?`<button class="btn sm" type="button" onclick="acaoCom(${k.id},'liberar')">Liberar</button>`:`<button class="btn ghost sm" type="button" onclick="acaoCom(${k.id},'reter')">Reter</button>`}<button class="btn ghost sm" type="button" onclick="acaoCom(${k.id},'cancelar')">Cancelar</button></div>`:"";
-    return `<div class="it"><div class="tx"><b>${esc(k.email||"—")}</b><small>${qual} · pago em ${dataBR(k.pago_em)} · libera ${dataBR(k.libera_em)} · MP ${esc(k.payment_id)}</small>${k.motivo?`<small class="mot">${esc(k.motivo)}</small>`:""}</div><div class="dir"><b class="num">${brl(k.valor)}</b>${tgS(ST_COM,st)}${ac}</div></div>`; },10);
-  const clis=listaMais("fcli",f.clientes,c=>`<div class="it"><div class="tx"><b>${esc(c.email||"—")}</b><small>chegou em ${dataBR(c.vinculado_em)}${c.expira?` · vale até ${dataBR(c.expira)}`:""}</small></div><div class="dir">${esc(nomePlano(c.plano))}</div></div>`,10);
+    return `<div class="it"><div class="tx"><b>${esc(k.email||"Conta apagada")}</b><small>${qual} · pago em ${dataBR(k.pago_em)} · libera ${dataBR(k.libera_em)} · MP ${esc(k.payment_id)}</small>${k.motivo?`<small class="mot">${esc(k.motivo)}</small>`:""}</div><div class="dir"><b class="num">${brl(k.valor)}</b>${tgS(ST_COM,st)}${ac}</div></div>`; },10);
+  const clis=listaMais("fcli",f.clientes,c=>`<div class="it"><div class="tx"><b>${esc(c.email||"Conta apagada")}</b><small>chegou em ${dataBR(c.vinculado_em)}${c.expira?` · vale até ${dataBR(c.expira)}`:""}</small></div><div class="dir">${esc(nomePlano(c.plano))}</div></div>`,10);
   const reps=listaMais("frep",f.repasses,r=>`<div class="it"><div class="tx"><b>${brl(r.valor)} · ${r.qtd} comissão(ões)</b><small>fechado em ${dataBR(r.fechamento)}${r.pago_em?` · pago em ${dataBR(r.pago_em)} · código ${esc(r.codigo_pix||"")}`:""}</small></div><div class="dir">${tgS(ST_COM,r.status)}</div></div>`);
-  const NOME_LOG={cadastro:"se cadastrou",troca_pix:"trocou a chave Pix",fechamento:"Pix montado",pix_pago:"Pix marcado como pago",pix_desfeito:"Pix desfeito",estorno:"estorno",status_ativo:"ativado",status_em_analise:"posto em análise",status_bloqueado:"bloqueado",comissao_reter:"comissão retida",comissao_liberar:"comissão liberada",comissao_cancelar:"comissão cancelada",comissao_retida:"comissão retida automaticamente",comissao_cancelada:"comissão cancelada automaticamente",comissao_recuperada:"comissão que faltou, anotada depois",vinculo_recusado:"indicação recusada",recrutador_entrou:"entrou pelo link da campanha",recrutador_manual:"colocado na campanha",recrutador_tirado:"tirado da campanha",recrutador_recusado:"o link da campanha não valeu"};
+  const NOME_LOG={cadastro:"se cadastrou",cliente_apagou_conta:"um cliente apagou a conta",troca_pix:"trocou a chave Pix",fechamento:"Pix montado",pix_pago:"Pix marcado como pago",pix_desfeito:"Pix desfeito",estorno:"estorno",status_ativo:"ativado",status_em_analise:"posto em análise",status_bloqueado:"bloqueado",comissao_reter:"comissão retida",comissao_liberar:"comissão liberada",comissao_cancelar:"comissão cancelada",comissao_retida:"comissão retida automaticamente",comissao_cancelada:"comissão cancelada automaticamente",comissao_recuperada:"comissão que faltou, anotada depois",vinculo_recusado:"indicação recusada",recrutador_entrou:"entrou pelo link da campanha",recrutador_manual:"colocado na campanha",recrutador_tirado:"tirado da campanha",recrutador_recusado:"o link da campanha não valeu"};
   const quemCad=((D.parceiros.campanha||{}).recrutadores||[]).find(r=>r.motoqueiros.some(m=>m.uid===p.uid));
   const logs=listaMais("flog",f.log,l=>{ const det=l.detalhe||{}; const tx=[det.motivo,det.valor!=null?brl(det.valor):null,det.codigo?`código ${det.codigo}`:null,det.de&&det.para&&typeof det.de==="string"?`${det.de} → ${det.para}`:null].filter(Boolean).join(" · ");
     return `<div class="it"><div class="tx"><b>${esc(NOME_LOG[l.acao]||l.acao)}</b><small>${dataBR(l.quando)} às ${hora(l.quando)}${l.quem?` · por ${esc(l.quem)}`:" · automático"}${tx?` · ${esc(tx)}`:""}</small></div></div>`; },8);
@@ -847,7 +847,7 @@ async function trocarSemanas(n){ SEMANAS_ANUN=n; ANUN_SEL=0; D.anuncios=await ge
 function selAnuncio(i,rolar){ ANUN_SEL=Math.max(0,parseInt(i,10)||0); desenhar(); if(rolar){ const el=$("#semAnun"); if(el) el.scrollIntoView({block:"start"}); } }
 const pctDe=(a,b)=>b?`${Math.round(100*a/b)}%`:"—";
 const TAG_ORIGEM={google_sem_utm:`<span class="tg c">sem utm</span>`,meta_sem_utm:`<span class="tg c">sem utm</span>`,
-  indicacao:`<span class="tg v">indicação</span>`,sem_origem:`<span class="tg c">orgânico</span>`,teste:`<span class="tg a">teste</span>`};
+  paginas:`<span class="tg v">Google</span>`,indicacao:`<span class="tg v">indicação</span>`,sem_origem:`<span class="tg c">orgânico</span>`,teste:`<span class="tg a">teste</span>`};
 function telaAnuncios(){
   const a=D.anuncios; if(!a) return `<div class="card vazio">Não consegui carregar os anúncios.</div>`;
   const per=[4,8,12].map(n=>`<button class="chip ${SEMANAS_ANUN===n?"on":""}" type="button" onclick="trocarSemanas(${n})">${n} semanas</button>`).join("");
@@ -920,6 +920,14 @@ function telaBuscas(){
 }
 
 /* ===== MERCADOS ===== */
+function cartaoServidor(h){
+  const c=h.copia_pc, dias=c?(Date.now()-new Date(c).getTime())/86400000:99, q=h.queda, fora=q&&!q.voltou;
+  const min=q&&q.voltou?Math.max(1,Math.round((new Date(q.voltou)-new Date(q.desde))/60000)):0, tempo=min<60?`${min} min`:`${Math.floor(min/60)}h${String(min%60).padStart(2,"0")}`;
+  const linha=(t,s,cls,tx)=>`<div class="it"><div class="tx"><b>${t}</b><small>${s}</small></div><div class="dir"><span class="tg ${cls}">${tx}</span></div></div>`;
+  return `<h2 class="h2">Servidor</h2><div class="card">
+    ${linha("Site",!q?"sem quedas anotadas":fora?`desde ${dataBR(q.desde)} às ${hora(q.desde)}`:`última queda: ${dataBR(q.desde)} às ${hora(q.desde)}, por ${tempo}`,fora?"r":"v",fora?"fora do ar":"no ar")}
+    ${linha("Cópia de segurança no PC",c?`a última foi em ${dataBR(c)} às ${hora(c)}`:"ainda não começou",!c||dias<3&&dias>=1.5?"a":dias>=3?"r":"v",!c?"aguardando":dias>=3?"parada":dias>=1.5?"atrasada":"em dia")}</div>`;
+}
 function telaMercados(){
   const col=(D.coleta&&D.coleta.mercados)||[], mk={}; for(const x of (D.mercados&&D.mercados.mercados)||[]) mk[x.slug]=x;
   const h=D.historico||{dias:[],mercados:{}};
@@ -944,7 +952,8 @@ function telaMercados(){
   return `
     <h2 class="h2">Mercados <span class="m">${ok} de ${at} ativos com coleta em dia</span></h2>
     <div class="mercs">${cards||`<div class="card vazio">Sem dados da coleta.</div>`}</div>
-    <p class="aviso-info">O número grande é quanto dos preços do mercado foi confirmado nas últimas 24h. Os quadradinhos mostram cada dia (verde = em dia, amarelo = abaixo do normal, vermelho = parado). ${inicio}A chave liga ou desliga o mercado no app.</p>`;
+    <p class="aviso-info">O número grande é quanto dos preços do mercado foi confirmado nas últimas 24h. Os quadradinhos mostram cada dia (verde = em dia, amarelo = abaixo do normal, vermelho = parado). ${inicio}A chave liga ou desliga o mercado no app.</p>
+    ${cartaoServidor(h)}`;
 }
 /* ---------- tema de época do app (Natal…) ---------- */
 function cartaoTema(){
@@ -953,9 +962,9 @@ function cartaoTema(){
   return `<h2 class="h2">Tema do app <span class="m">enfeite de época para todo mundo que abre o app</span></h2>
     <div class="card tema-cards">${ops.map(([id,nome])=>`<div class="merc tema-op ${t.tema===id?"on":""}"><div class="l1">
       <span class="tema-ic" aria-hidden="true">${id==="natal"?"🎄":"✨"}</span><b>Tema de ${esc(nome)}<small>${t.tema===id?`Ligado: o app está com o visual e a aba de ${esc(nome)}.`:"Desligado: o app está com o visual normal."}</small></b>
-      <label class="sw" title="${t.tema===id?"Desligar":"Ligar"} o tema de ${esc(nome)}"><input type="checkbox" ${t.tema===id?"checked":""} aria-label="Tema de ${esc(nome)} ligado" onchange="trocarTema(this.checked?'${id}':'')"><span class="t"></span></label></div></div>`).join("")}</div>`;
+      <label class="sw" title="${t.tema===id?"Desligar":"Ligar"} o tema de ${esc(nome)}"><input type="checkbox" ${t.tema===id?"checked":""} aria-label="Tema de ${esc(nome)} ligado" onchange="ligarTema(this.checked?'${id}':'')"><span class="t"></span></label></div></div>`).join("")}</div>`;
 }
-async function trocarTema(tema){
+async function ligarTema(tema){
   try{ const r=await api("/admin/tema",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({tema})});
     toast(r.ok?(tema?"Tema ligado. Em até 1 minuto aparece para todo mundo.":"Tema desligado. Em até 1 minuto o app volta ao normal."):"Não deu certo. Tente de novo.");
     if(r.ok){ D.tema=Object.assign({},D.tema,{tema}); desenhar(); } }catch(e){ toast("Não deu certo. Tente de novo."); }

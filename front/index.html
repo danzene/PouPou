@@ -6,7 +6,21 @@
 <meta name="color-scheme" content="light dark" />
 <meta name="facebook-domain-verification" content="5j1bxr4uecrpm8wcjmll9esaqeb30l" />
 <script>(function(){try{var t=localStorage.getItem("mb-theme")||(matchMedia("(prefers-color-scheme:dark)").matches?"dark":"light");document.documentElement.dataset.theme=t;}catch(e){}try{var z=localStorage.getItem("mb-sazonal");if(z)document.documentElement.dataset.sazonal=z;if(localStorage.getItem("mb-faixa-vista")===new Date().toDateString())document.documentElement.classList.add("faixa-vista");}catch(e){}try{var h=document.documentElement,q=location.search+location.hash;if(localStorage.getItem("sb-ijtnozcomqzxfaidurso-auth-token")||localStorage.getItem("mb_oauth_pending")==="1"||/[?&#](code|access_token)=/.test(q))h.dataset.conta="1";if(/[?&]ref=/.test(location.search)||localStorage.getItem("mb_ref"))h.dataset.indicado="1";}catch(e){}window.heroCtaClique=function(){window.__heroPend=1;};})();</script>
-<title>PouPou — Compare, escolha e economize nas compras</title>
+<title>PouPou — Compare preços de supermercado em Campinas</title>
+<meta name="description" content="Compare os preços dos supermercados de Campinas e região e descubra onde sua compra sai mais barata. Preços atualizados todo dia.">
+<link rel="canonical" href="https://poupouapp.com.br/">
+<!-- foto e texto do link no WhatsApp, Instagram e Facebook -->
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="PouPou">
+<meta property="og:locale" content="pt_BR">
+<meta property="og:title" content="PouPou: onde sua compra sai mais barata">
+<meta property="og:description" content="Compare os preços dos supermercados de Campinas e região.">
+<meta property="og:url" content="https://poupouapp.com.br/">
+<meta property="og:image" content="https://poupouapp.com.br/icons/compartilhar.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"WebSite","name":"PouPou","url":"https://poupouapp.com.br/"}</script>
 <!-- PWA: instalável (tela inicial, tela cheia como app) -->
 <meta name="theme-color" content="#f5f8f5" id="metaTema">
 <link rel="manifest" href="/manifest.webmanifest">
@@ -135,7 +149,7 @@
   .prod-info{ flex:1; min-width:0; display:flex; flex-direction:column; }
   .prod-nome{ font-size:15px; font-weight:600; line-height:1.32; color:var(--ink); margin:0;
     display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; }
-  .prod-meta{ font-size:12.5px; color:var(--faint); font-weight:500; margin-top:4px; }
+  .prod-meta{ font-size:12.5px; color:var(--mut); font-weight:500; margin-top:4px; }
   .prod-price{ margin-top:16px; }
   .lbl-menor{ font-size:10.5px; font-weight:700; letter-spacing:.09em; color:var(--green-dark); text-transform:uppercase; }
   .prod-preco{ font-family:var(--disp); font-size:32px; font-weight:700; color:var(--ink); line-height:1.02; letter-spacing:-.02em; margin-top:3px; }
@@ -155,29 +169,11 @@
   .btn-add:hover{ border-color:var(--green); background:var(--green-light); }
   .btn-add.in{ background:var(--green); border-color:var(--green); color:var(--on-green); }
 
-  /* ---------- ranking de preços (comparação) ---------- */
-  .rank{ list-style:none; margin:0; padding:6px 16px 14px; border-top:1px solid var(--line); }
-  .rank-row{ display:flex; align-items:center; gap:11px; padding:9px 0; border-bottom:1px solid var(--line); }
-  .rank-row:last-child{ border-bottom:none; }
-  .rank-pos{ width:22px; text-align:center; font-size:13px; font-weight:600; color:var(--faint); flex:0 0 auto; }
-  .rank-row.best .rank-pos{ color:var(--green); }
+  /* ---------- selo do mercado ---------- */
   .badge{ width:30px; height:30px; border-radius:50%; display:grid; place-items:center; font-size:11px; font-weight:600;
     flex:0 0 auto; box-shadow:inset 0 0 0 1px rgba(0,0,0,.06); }
   .badge-logo{ background:#fff; overflow:hidden; }
   .badge-logo img{ width:100%; height:100%; object-fit:contain; padding:2px; }
-  .rank-info{ flex:1; min-width:0; border:none; background:none; cursor:pointer; text-align:left; padding:4px 4px; border-radius:8px;
-    display:flex; flex-direction:column; gap:2px; align-items:flex-start; }
-  .rank-info:hover{ background:var(--surface-2); }
-  .rank-nome{ font-size:14px; font-weight:500; color:var(--ink); display:inline-flex; align-items:center; gap:6px; }
-  .rank-fresc{ font-size:9px; } .fresc-ok{ color:var(--green); } .fresc-mid{ color:var(--yellow); } .fresc-old{ color:var(--red); }
-  .rank-hist{ font-size:11px; color:var(--focus); }
-  .rank-info[aria-expanded="true"] .rank-hist::after{ content:" \25B2"; }
-  .rank-tags{ display:flex; gap:5px; flex-wrap:wrap; }
-  .rank-price{ text-align:right; flex:0 0 auto; }
-  .rank-price .v{ font-size:15.5px; font-weight:600; color:var(--mut); }
-  .rank-row.best .rank-price .v{ color:var(--green-dark); font-weight:700; }
-  .rank-price .de{ display:block; font-size:11px; color:var(--faint); text-decoration:line-through; }
-  .rank-menor{ font-size:10px; font-weight:600; letter-spacing:.05em; text-transform:uppercase; color:var(--green-dark); }
   .ver-site{ flex:0 0 auto; width:30px; height:30px; display:grid; place-items:center; color:var(--focus);
     border:1px solid var(--line); border-radius:8px; font-size:15px; }
   .ver-site:hover{ border-color:var(--focus); }
@@ -189,19 +185,13 @@
   .tag-fid{ font-size:11px; font-weight:700; color:#7a4e00; background:#ffe7ad; border:1px solid #f0c66a; border-radius:var(--r-pill); padding:2px 8px; }
   .tag-open{ font-size:11px; font-weight:600; color:var(--green-dark); background:var(--green-light); border-radius:var(--r-pill); padding:2px 8px; }
 
-  /* ---------- histórico ao tocar ---------- */
-  .hist-panel{ animation:fade .18s ease; }
   @keyframes fade{ from{opacity:0} to{opacity:1} }
-  .hist-inner{ background:var(--surface-2); border-radius:12px; padding:14px; margin:4px 0 6px; }
-  .hist-top{ font-size:13.5px; font-weight:500; color:var(--ink); margin-bottom:10px; line-height:1.4; }
-  .hist-resumo{ font-size:13px; color:var(--mut); margin-bottom:10px; }
-  .hist-resumo b{ color:var(--ink); }
-  .hist-lista{ display:flex; flex-wrap:wrap; gap:6px; }
-  .h-row{ display:flex; align-items:center; gap:5px; font-size:13px; font-weight:500;
-    background:var(--surface); border:1px solid var(--line); border-radius:var(--r-pill); padding:4px 10px; }
-  .h-data{ color:var(--mut); }
-  .h-up{ color:var(--red); } .h-down{ color:var(--green); } .h-flat{ color:var(--faint); }
-  .hist-vazio{ font-size:13px; color:var(--mut); line-height:1.5; }
+
+
+
+
+
+
 
   /* ---------- economia (cesta) ---------- */
   .eco{ background:var(--surface); border:1px solid var(--line); border-radius:var(--r-card); box-shadow:var(--sh);
@@ -306,15 +296,13 @@
   .li-rm:hover{ border-color:var(--red); color:var(--red); }
   .alerta-banner{ background:var(--yellow-soft); border:1px solid #f0dca6; color:#7a5a12; border-radius:var(--r-btn);
     padding:12px 16px; margin-bottom:14px; font-size:14px; font-weight:500; display:flex; align-items:center; gap:8px; }
+  :root[data-theme="dark"] .alerta-banner{ color:var(--yellow); border-color:color-mix(in srgb,var(--yellow) 40%,var(--line)); }
 
   /* ---------- frescos / ofertas cards ---------- */
   .per-card{ background:var(--surface); border:1px solid var(--line); border-radius:var(--r-card); box-shadow:var(--sh-sm);
     padding:14px 16px; margin-bottom:12px; display:flex; align-items:center; gap:14px; }
   .per-main{ flex:1; min-width:0; }
   .per-lojas{ margin-top:6px; display:flex; flex-direction:column; gap:5px; }
-  .per-hist-btn{ margin-top:8px; display:inline-flex; align-items:center; gap:5px; font:inherit; font-size:12px; font-weight:600; color:var(--mut); background:none; border:none; padding:2px 0; cursor:pointer; transition:color .12s; }
-  .per-hist-btn:hover{ color:var(--green-dark); }
-  .per-hist-btn svg{ flex:none; opacity:.9; }
   .per-loja{ display:flex; align-items:center; gap:8px; font-size:13.5px; }
   .per-loja .nm{ color:var(--mut); } .per-loja b{ color:var(--ink); font-weight:600; }
   .per-raw{ font-size:11.5px; color:var(--faint); } .per-raw::before{ content:"·"; margin:0 4px; }
@@ -330,10 +318,7 @@
   .per-sub{ display:block; font-size:12px; font-weight:600; color:var(--green-dark); margin-top:2px; }
   .per-uni{ font-size:.72em; font-weight:500; color:var(--mut); }
   .per-fresc{ margin-top:6px; font-size:12px; }
-  .per-idade{ font-size:10.5px; font-weight:600; margin-left:6px; white-space:nowrap; }
-  .per-idade.fresc-ok{ color:var(--faint); }
-  .per-idade.fresc-mid{ color:var(--yellow); }
-  .per-idade.fresc-old{ color:var(--red); }
+
   .per-right{ text-align:right; white-space:nowrap; flex:0 0 auto; }
   .per-de{ font-size:12px; color:var(--faint); text-decoration:line-through; }
   .per-preco{ font-size:22px; font-weight:700; color:var(--ink); letter-spacing:-.01em; }
@@ -367,6 +352,7 @@
   /* ---------- drawer de produto ---------- */
   .drawer-ov{ position:fixed; inset:0; z-index:50; background:rgba(15,21,18,.5); display:flex; justify-content:flex-end;
     opacity:0; animation:ovIn .18s ease forwards; }
+  .drawer-ov.sem-anim, .drawer-ov.sem-anim .drawer{ animation-duration:.01ms; }
   @keyframes ovIn{ to{ opacity:1 } }
   .drawer{ width:min(480px,100%); background:var(--bg); height:100%; display:flex; flex-direction:column;
     box-shadow:-8px 0 40px rgba(0,0,0,.2); transform:translateX(12px); animation:drIn .22s ease forwards; }
@@ -381,6 +367,7 @@
   .dp-nome{ font-size:19px; font-weight:600; line-height:1.3; margin:0 0 16px; color:var(--ink); }
   .dp-price-lbl{ font-size:11px; font-weight:600; letter-spacing:.06em; text-transform:uppercase; color:var(--green-dark); }
   .dp-preco{ font-size:38px; font-weight:700; color:var(--ink); line-height:1.02; letter-spacing:-.02em; margin:3px 0 4px; }
+  .dp-preco small{ font-size:14px; font-weight:500; letter-spacing:0; color:var(--mut); white-space:nowrap; }
   .dp-mkt{ display:flex; align-items:center; gap:8px; font-size:14.5px; color:var(--ink); }
   .dp-var{ display:inline-flex; align-items:center; gap:6px; font-size:14px; font-weight:600; margin-top:12px; }
   .dp-var.down{ color:var(--green); } .dp-var.up{ color:var(--red); } .dp-var.flat{ color:var(--mut); }
@@ -610,10 +597,6 @@
   .assine-card{ background:linear-gradient(160deg,var(--green-light),var(--surface)); border:1px solid var(--green); border-radius:var(--r-card); padding:20px; margin-bottom:16px; }
   .assine-card h3{ margin:0 0 4px; font-size:18px; color:var(--green-dark); }
   .assine-card .preco{ font-size:30px; font-weight:800; color:var(--ink); letter-spacing:-.02em; } .assine-card .preco small{ font-size:14px; font-weight:600; color:var(--mut); }
-  .benef{ list-style:none; padding:0; margin:14px 0; display:grid; gap:9px; }
-  .benef li{ display:flex; align-items:flex-start; gap:9px; font-size:14px; color:var(--ink); }
-  .benef li .ok{ flex:0 0 auto; width:20px; height:20px; border-radius:var(--r-pill); background:var(--green); color:var(--on-green); display:flex; align-items:center; justify-content:center; margin-top:1px; }
-  .benef li .ok svg{ width:12px; height:12px; }
   .assine-card .btn-primary{ width:100%; height:48px; }
   .assine-card .fine{ font-size:11.5px; color:var(--mut); text-align:center; margin:10px 0 0; }
   .pf-sec{ background:var(--surface); border:1px solid var(--line); border-radius:var(--r-card); padding:18px; margin-bottom:16px; }
@@ -737,6 +720,7 @@
 
   .pf2-foot{ text-align:center; margin-top:20px; }
   .pf2-ajuda{ display:block; margin-top:12px; font-size:13px; color:var(--mut); }
+  .pf2-apagar{ display:block; margin:14px auto 0; padding:6px 10px; border:none; background:none; color:var(--mut); font:inherit; font-size:13px; text-decoration:underline; text-underline-offset:3px; cursor:pointer; }
   .pf2-logout{ display:inline-flex; align-items:center; gap:8px; background:none; border:1px solid var(--line);
     color:var(--mut); font-size:13.5px; font-weight:600; padding:9px 18px; border-radius:var(--r-btn); cursor:pointer; }
   .pf2-logout svg{ width:16px; height:16px; }
@@ -842,6 +826,7 @@
   body.gaveta-aberta .ck-bar{ display:none; }    /* o mesmo pra aparelho sem :has (iOS < 15.4) */
   /* Privacidade · Termos · Cookies (conta e cadastro) */
   .legal{ display:flex; justify-content:center; align-items:center; flex-wrap:wrap; gap:4px 8px; margin-top:14px; font-size:13px; color:var(--faint); }
+  body:not([data-tela="categoria"]) .pe-precos{ display:none; }
   .legal a, .legal button{ color:var(--mut); font:inherit; background:none; border:none; padding:6px 2px; cursor:pointer; text-decoration:underline; text-underline-offset:2px; }
   .auth-legal{ text-align:center; font-size:12px; color:var(--mut); margin:10px 0 0; line-height:1.45; }
   .auth-legal a{ text-decoration:underline; text-underline-offset:2px; }
@@ -856,7 +841,7 @@
   .onb-box{ max-width:460px; }
   .onb-tit{ font-size:20px; font-weight:800; color:var(--ink); text-align:center; margin:8px 0 4px; }
   .onb-sub{ font-size:13.5px; color:var(--mut); text-align:center; line-height:1.45; margin:0 0 16px; }
-  .onb-grid{ display:grid; grid-template-columns:repeat(2,1fr); gap:9px; margin-bottom:16px; max-height:44vh; overflow:auto; padding:2px; }
+  .onb-grid{ display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:9px; margin-bottom:16px; max-height:44vh; overflow:auto; padding:2px; }
   .onb-tile{ position:relative; display:flex; align-items:center; gap:9px; text-align:left; background:var(--surface); border:1.5px solid var(--line); border-radius:var(--r-btn); padding:10px 11px; cursor:pointer; transition:border-color .12s, background .12s; }
   .onb-tile:hover{ border-color:var(--green); }
   .onb-tile.on{ border-color:var(--green); background:var(--green-light); }
@@ -884,35 +869,7 @@
   .lm-empty{ background:var(--surface-2); border:1px dashed var(--line); border-radius:var(--r-card); padding:16px; text-align:center; color:var(--mut); font-size:14px; margin-bottom:14px; }
   /* painel admin */
   .pf-admin-btn{ display:inline-flex; align-items:center; gap:8px; font:inherit; font-size:14px; font-weight:700; color:#fff; background:var(--green-dark); border:none; border-radius:var(--r-btn); padding:11px 16px; cursor:pointer; }
-  .adm-top{ display:flex; align-items:center; gap:12px; margin-bottom:14px; }
-  .adm-back{ font:inherit; font-size:13px; font-weight:600; color:var(--mut); background:var(--surface-2); border:1px solid var(--line); border-radius:var(--r-pill); padding:6px 12px; cursor:pointer; }
-  .adm-title{ font-size:18px; font-weight:800; color:var(--ink); }
-  .adm-cards{ display:grid; grid-template-columns:repeat(auto-fill,minmax(108px,1fr)); gap:9px; margin-bottom:8px; }
-  .adm-card{ background:var(--surface); border:1px solid var(--line); border-radius:var(--r-card); padding:12px; text-align:center; }
-  .adm-cn{ font-size:20px; font-weight:800; color:var(--ink); line-height:1.1; }
-  .adm-cl{ font-size:11.5px; color:var(--mut); margin-top:3px; }
-  .adm-list{ display:flex; flex-direction:column; gap:7px; margin-bottom:6px; }
-  .adm-row{ display:flex; align-items:center; gap:10px; flex-wrap:wrap; background:var(--surface); border:1px solid var(--line); border-radius:var(--r-btn); padding:10px 12px; }
-  .adm-row.off{ opacity:.55; }
-  .adm-mkt{ flex:1 1 120px; display:flex; flex-direction:column; }
-  .adm-mkt b{ font-size:14px; color:var(--ink); }
-  .adm-sub{ font-size:11.5px; color:var(--faint); }
-  .adm-m{ display:flex; flex-direction:column; align-items:flex-end; min-width:52px; }
-  .adm-mv{ font-size:14px; font-weight:700; color:var(--ink); }
-  .adm-ml{ font-size:10.5px; color:var(--faint); }
-  .adm-when{ align-items:flex-end; font-size:11.5px; color:var(--mut); min-width:66px; text-align:right; }
   .pill-ok{ color:var(--green-dark); } .pill-warn{ color:#b8860b; } .pill-bad{ color:#c0392b; }
-  .adm-urow{ display:flex; align-items:center; gap:10px; background:var(--surface); border:1px solid var(--line); border-radius:var(--r-btn); padding:10px 12px; }
-  .adm-uinfo{ flex:1; display:flex; flex-direction:column; min-width:0; }
-  .adm-uinfo b{ font-size:13.5px; color:var(--ink); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
-  .adm-tag{ display:inline-block; font-size:10px; font-weight:700; color:var(--green-dark); background:var(--green-light); border-radius:var(--r-pill); padding:1px 7px; margin-left:6px; }
-  .adm-sel{ font:inherit; font-size:13px; font-weight:600; color:var(--ink); background:var(--surface-2); border:1px solid var(--line); border-radius:var(--r-pill); padding:6px 10px; cursor:pointer; }
-  .adm-sw{ position:relative; width:42px; height:24px; flex:none; cursor:pointer; }
-  .adm-sw input{ position:absolute; opacity:0; width:100%; height:100%; margin:0; cursor:pointer; }
-  .adm-sw-t{ position:absolute; inset:0; background:var(--line); border-radius:12px; transition:background-color .15s, border-color .15s, color .15s, box-shadow .15s, transform .15s; }
-  .adm-sw-t::after{ content:""; position:absolute; top:3px; left:3px; width:18px; height:18px; background:#fff; border-radius:50%; transition:background-color .15s, border-color .15s, color .15s, box-shadow .15s, transform .15s; }
-  .adm-sw input:checked + .adm-sw-t{ background:var(--green); }
-  .adm-sw input:checked + .adm-sw-t::after{ transform:translateX(18px); }
   .fav-star{ display:inline-flex; vertical-align:-2px; } .fav-star svg{ width:14px; height:14px; color:var(--yellow); fill:var(--yellow); }
 
   /* preço ancorado + trial + segmentado + ROI */
@@ -978,6 +935,10 @@
   .auth-note{ text-align:center; font-size:11px; color:var(--faint); margin:14px 0 0; line-height:1.4; }
   .auth-google{ width:100%; height:46px; display:flex; align-items:center; justify-content:center; gap:10px; border:1px solid var(--line-2); background:var(--surface); color:var(--ink); font-weight:600; font-size:14.5px; border-radius:var(--r-btn); cursor:pointer; margin-bottom:14px; }
   .auth-google:hover{ background:var(--surface-2); }
+  .auth-link{ display:block; margin:12px auto 0; padding:6px 10px; border:none; background:none; color:var(--green-dark); font:inherit; font-size:13.5px; font-weight:600; text-decoration:underline; text-underline-offset:3px; cursor:pointer; }
+  .auth-txt{ font-size:14px; line-height:1.5; color:var(--mut); margin:0 0 12px; text-align:center; } .auth-txt b{ color:var(--ink); }
+  .auth-txt a, .auth-err a{ color:inherit; text-decoration:underline; text-underline-offset:2px; }
+  .auth-btn.perigo{ background:#c0392b; color:#fff; } .auth-btn.perigo:hover{ background:#a93226; } .auth-btn:disabled{ opacity:.6; cursor:default; }
   .auth-ou{ display:flex; align-items:center; gap:10px; color:var(--faint); font-size:12px; margin:0 0 14px; }
   .auth-ou::before, .auth-ou::after{ content:""; flex:1; height:1px; background:var(--line); }
 
@@ -1186,7 +1147,7 @@
 
   /* ===== plano e indicação (redesign 10/2026) ===== */
   /* benefícios: blocos com ícone, título e explicação (o flex antigo separava os negritos do texto) */
-  .benef{ display:grid; grid-template-columns:repeat(auto-fit, minmax(230px, 1fr)); gap:8px; margin:14px 0 16px; }
+  .benef{ list-style:none; padding:0; display:grid; grid-template-columns:repeat(auto-fit, minmax(max(230px, 40%), 1fr)); gap:8px; margin:14px 0 16px; }
   .benef li{ display:flex; align-items:flex-start; gap:11px; padding:11px 12px; border-radius:14px;
     background:color-mix(in srgb, var(--surface) 72%, transparent); border:1px solid color-mix(in srgb, var(--line) 80%, transparent); }
   .benef li .bi{ flex:0 0 auto; width:32px; height:32px; border-radius:10px; display:grid; place-items:center;
@@ -1197,7 +1158,6 @@
   .benef li .bt small{ font-size:12px; color:var(--mut); line-height:1.35; }
   .benef-t{ margin:18px 0 -4px; font-size:11px; font-weight:700; letter-spacing:.08em; text-transform:uppercase; color:var(--mut); }
   .pf2-promo-roi span{ min-width:0; }
-  .benef li:last-child:nth-child(odd){ grid-column:1 / -1; }   /* 5 benefícios: o último ocupa a linha toda */
 
   /* assinante: cartão de membro (dourado discreto, marca em destaque) */
   .pf2-plus.on{ position:relative; overflow:hidden; padding:22px; border:1px solid color-mix(in srgb, #d9a441 55%, var(--line));
@@ -1477,6 +1437,13 @@
   .natal-faixa small{ display:block; font-size:13.5px; opacity:.92; line-height:1.35; }
   .natal-faixa .ir{ margin-left:auto; flex:0 0 auto; background:#fff; color:#a11d1a; border-radius:999px; padding:8px 14px; font-weight:700; font-size:13.5px; white-space:nowrap; }
   @media (max-width:520px){ .natal-faixa .ir{ display:none; } }
+  /* busca, Minha lista e Minha conta: sem a chamada do topo, o conteúdo começa logo abaixo da barra */
+  body.sem-topo .hero, body.sem-topo .atalhos, body.sem-topo .natal-faixa, body.sem-topo .aviso-vence{ display:none !important; }
+  body[data-tela="busca"] .subcats{ display:none; }
+  #saida{ overflow-anchor:none; transition:opacity .15s; } #saida.recarregando{ opacity:.5; }
+  .ver-mais{ display:block; min-width:220px; min-height:48px; margin:22px auto 0; padding:0 24px; border:1.5px solid var(--green); border-radius:var(--r-btn);
+    background:transparent; color:var(--green-dark); font-family:var(--body); font-size:15px; font-weight:700; cursor:pointer; }
+  .ver-mais:hover{ background:var(--green-light); } .fim-lista{ margin-top:22px; text-align:center; }
   /* destaques em vermelho e dourado */
   :root[data-sazonal="natal"] .cat[aria-pressed="true"]{ background:var(--natal-dark); border-color:var(--natal-dark); color:#fff; }
   :root[data-sazonal="natal"][data-theme="dark"] .cat[aria-pressed="true"]{ background:#b3261e; border-color:#b3261e; }
@@ -1498,7 +1465,7 @@
 </style>
 </head>
 <body>
-<a class="skip" href="#conteudo">Pular para o conteúdo</a>
+<a class="skip" href="#conteudo" onclick="event.preventDefault();var c=document.getElementById('conteudo');c.tabIndex=-1;c.focus()">Pular para o conteúdo</a>
 <header>
   <div class="neve" id="neve" aria-hidden="true"></div>
   <div class="head-in">
@@ -1537,7 +1504,7 @@
     <div class="searchrow">
       <div class="search" role="search">
         <span class="mag ico" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg></span>
-        <input id="q" type="search" autocomplete="off" placeholder="Buscar produto, marca ou código de barras…"
+        <input id="q" type="search" enterkeyhint="search" autocomplete="off" placeholder="Buscar produto, marca ou código de barras…"
                aria-label="Buscar produto, marca ou código de barras" />
       </div>
       <button id="btnCesta" class="cesta-btn" aria-pressed="false" aria-label="Ver minha lista de compras">
@@ -1565,6 +1532,7 @@
   </div>
   <p class="ctx" id="ctx" aria-live="polite"></p>
   <div id="saida" aria-live="polite"></div>
+  <nav class="legal pe-precos" aria-label="Preços por produto"><a href="/precos">Preços de supermercado em Campinas</a></nav>
 </main>
 <div class="cesta-fixa" id="cestaFixa" hidden>
   <div class="info"><div class="lbl">sua lista</div><div class="val num"><span id="cfN">0</span> itens</div></div>
@@ -1586,6 +1554,85 @@ const REF_POR_MES=2;   // indique e ganhe: nº de indicados por mês grátis (es
 const $=s=>document.querySelector(s);
 const saida=$("#saida"), ctx=$("#ctx"), catsEl=$("#cats"), subEl=$("#subcats");
 let categorias=[], catAtiva=null;
+
+/* ---------- telas e o botão "voltar" do celular ----------
+   Cada tela (categoria, busca, ofertas, lista, conta…) é uma entrada no histórico: o "voltar" mostra a anterior do jeito
+   que estava, em vez de sair do app. Janela por cima da tela (produto, login, escolha de mercados) também é uma entrada, e
+   o "voltar" fecha só ela. PEDIDO: resposta atrasada de uma tela que a pessoa já deixou não entra por cima da aberta. */
+const ROTAS={categoria:(s,n)=>loadCategoria(s,n), busca:(q,tp)=>loadBusca(q,tp), ofertas:()=>loadOfertas(), clube:()=>loadClube(),
+  basica:()=>loadCestaBasica(), frescos:(s,n,o)=>loadFrescos(s,n,o), natal:()=>loadNatal(), lista:()=>loadCesta(), conta:()=>loadPerfil()};
+let ENTRADA=history.state;                                        // entrada do histórico em que o aparelho está
+let AQUI=ENTRADA?(ENTRADA.tela?ENTRADA:ENTRADA.sob||null):null;   // tela aberta (recarregou a página: volta para a mesma)
+let PEDIDO=0, TELA={}, _telaN=0, _ignorarPop=false, _buscaT=null;
+const TELAS=new Map();                                            // as que ficaram para trás, prontas para o "voltar"
+const quemVe=()=>`${SESSAO?SESSAO.user.id:""}|${acessoPremium()}`; // entrou, saiu ou liberou os mercados: a guardada não serve mais
+const SEM_NET="Não consegui carregar. Confira a internet e tente de novo.";
+function _historico(fn,o){ try{ history[fn](o,""); ENTRADA=o; }catch(e){} }
+// janela por cima da tela: uma entrada a mais (ou aproveita a que uma janela já fechada deixou)
+function _porCima(o){ const hs=history.state||{};
+  _historico(hs.vazia?"replaceState":"pushState",{...o, sob:AQUI, n:hs.vazia?hs.n:(hs.n||0)+1}); }
+function guardaTela(){
+  if(!AQUI) return; TELAS.delete(AQUI.id);
+  if(!TELA.ok || AQUI.r.k==="lista" || AQUI.r.k==="conta") return;   // essas duas mudam o tempo todo: o "voltar" busca de novo
+  TELAS.set(AQUI.id,{nos:[...saida.childNodes], ctx:ctx.textContent, y:window.scrollY, quem:TELA.quem, em:Date.now(), cards:saida.querySelectorAll(".prod,.per-card").length});
+  let soma=0; [...TELAS].reverse().forEach(([id,g],i)=>{ soma+=g.cards; if(i&&(i>5||soma>900)) TELAS.delete(id); });   // celular fraco: não guarda demais
+}
+// começa uma tela: anota no histórico, marca o menu e mostra o esqueleto. Devolve o número do pedido (ver mostra/telaErro)
+function abreTela(k,a,esq){
+  clearTimeout(_buscaT);
+  const r={k,a}, hs=history.state||{}, antes=AQUI;
+  const mesma=!!antes && antes.r.k===k && (!["categoria","frescos"].includes(k) || antes.r.a[0]===a[0]);
+  const suave=mesma && !!TELA.ok && k!=="busca";   // recarregar a mesma: o que está nela só clareia até o novo chegar
+  if(!mesma) guardaTela();
+  TELA={ok:suave, suave, quem:suave?TELA.quem:null, novo:quemVe(), cards:mesma?saida.querySelectorAll(".prod").length:0};
+  if(mesma){ AQUI={...antes,r}; if(hs.id===antes.id) _historico("replaceState",AQUI); }
+  else{ const nova=!!antes && !(hs.gaveta||hs.login||hs.vazia);
+    AQUI={tela:1, id:Date.now()+(++_telaN)/1000, r, ant:!!antes, n:nova?(hs.n!=null?hs.n:antes.n)+1:(hs.n||0)};
+    _historico(nova?"pushState":"replaceState",AQUI); }
+  marcaTela(r); saida.classList.toggle("recarregando",suave);
+  if(!suave){ ctx.textContent=""; if(esq!=null) saida.innerHTML=esq;
+    const topo=$("header").offsetHeight;   // a barra da busca encosta no alto da tela
+    if(k==="busca"||window.scrollY>topo) window.scrollTo(0,topo); }
+  return ++PEDIDO;
+}
+function mostra(t,html,contexto){ if(t!==PEDIDO) return false;
+  saida.innerHTML=html; saida.classList.remove("recarregando"); if(contexto!=null) ctx.textContent=contexto;
+  TELA.ok=true; TELA.quem=TELA.novo; return true; }
+function telaErro(t){ if(t!==PEDIDO) return; saida.classList.remove("recarregando");
+  if(TELA.suave){ toast(SEM_NET); return; }   // fica o que já estava na tela
+  saida.innerHTML=`<p class="state">Não consegui carregar. Confira a internet.<br><button class="btn-ghost" type="button" style="margin-top:14px" onclick="abreRota(AQUI.r)">Tentar de novo</button></p>`; }
+function marcaTela(r){ const k=r.k, q=$("#q");
+  catAtiva=k==="categoria"?r.a[0]:k==="frescos"?`fresco:${r.a[0]}`:["ofertas","clube","basica","natal"].includes(k)?`fresco:${k}`:null;
+  marcarNav(); $("#btnCesta").setAttribute("aria-pressed",String(k==="lista"));
+  document.body.dataset.tela=k; document.body.classList.toggle("sem-topo",["busca","lista","conta"].includes(k));
+  if(k!=="busca") q.value=""; else if(document.activeElement!==q) q.value=r.a[0]; }
+function abreRota(r){ return ROTAS[r.k](...r.a); }
+function primeiraTela(){ const p=categorias.find(c=>c.disponivel); if(p) return loadCategoria(p.slug,p.nome);
+  saida.innerHTML=`<p class="state">Não consegui carregar o PouPou. Confira a internet.<br><button class="btn-ghost" type="button" style="margin-top:14px" onclick="location.reload()">Tentar de novo</button></p>`; }
+function voltaTela(s){
+  guardaTela(); AQUI=s; const g=TELAS.get(s.id); TELAS.delete(s.id);
+  if(!g || g.quem!==quemVe() || Date.now()-g.em>30*60e3){ TELA={}; abreRota(s.r); return; }
+  clearTimeout(_buscaT); PEDIDO++; TELA={ok:true, quem:g.quem, novo:g.quem, cards:g.cards};
+  marcaTela(s.r); ctx.textContent=g.ctx; saida.classList.remove("recarregando"); saida.textContent=""; g.nos.forEach(x=>saida.appendChild(x));
+  acertaBotoes(); window.scrollTo(0,g.y);
+}
+// fecha a janela que está por cima, uma por vez (false = não havia nenhuma)
+function fechaPorCima(){
+  if($("#onbModal").classList.contains("show")) onbPular();
+  else if($("#loginModal").classList.contains("show")) fecharLogin("voltou");
+  else if($("#drawerOv")) fecharProduto(null,true);
+  else return false;
+  return true; }
+addEventListener("popstate",e=>{
+  const s=e.state||{}, de=ENTRADA||{}, atras=(s.n||0)<=(de.n||0); ENTRADA=e.state;
+  if(_ignorarPop){ _ignorarPop=false; return; }
+  const fechou=fechaPorCima();
+  if(s.tela){
+    if(!AQUI||s.id!==AQUI.id) voltaTela(s);
+    else if(!fechou&&!de.tela&&atras) history.back();   // era a sobra de uma janela já fechada: não gasta um toque da pessoa
+  }else if(!e.state){ if(AQUI) _historico("replaceState",AQUI); }
+  else if(!fechou) history.go(atras?-1:1);
+});
 
 /* ---------- ícones (um conjunto só, estilo Lucide) ---------- */
 const ICONS={
@@ -1629,20 +1676,11 @@ const FRESCO_ICON={ofertas:"cat_oferta",carnes:"cat_carnes",bandeja:"cat_carnes"
 /* ---------- helpers (formatação / util) ---------- */
 const _BRL=new Intl.NumberFormat("pt-BR",{style:"currency",currency:"BRL"});
 const brl=v=> v==null? "—" : _BRL.format(Number(v));
-const ppuFmt=(v,rot)=> v==null? "" : _BRL.format(Number(v))+" "+(rot||"");
+const porMedida=m=>`${brl(m.preco)}/${m.un}`;   // {preco:4.38, un:"kg"} -> "R$ 4,38/kg"
 // esqueleto dos cards enquanto carrega (em vez de "Carregando…" numa tela vazia)
 function esqueleto(n){ const c=`<div class="skel" aria-hidden="true"><div class="row1"><div class="l ph"></div><div class="col"><div class="l" style="width:85%"></div><div class="l" style="width:55%"></div><div class="l" style="width:40%;height:26px;margin-top:8px"></div></div></div><div class="l" style="height:40px;border-radius:11px;margin-top:6px"></div></div>`;
   return `<p class="sr-only">Carregando…</p><div class="grid">${c.repeat(n||6)}</div>`; }
 const dataCurta=iso=>{ const d=new Date(iso); return d.toLocaleDateString("pt-BR",{day:"2-digit",month:"2-digit"}); };
-function relTempo(iso){ if(!iso) return "—";
-  const s=(Date.now()-new Date(iso).getTime())/1000;
-  if(s<3600) return "há "+Math.max(1,Math.round(s/60))+" min";
-  if(s<86400) return "há "+Math.round(s/3600)+"h";
-  const d=Math.round(s/86400); return "há "+d+(d===1?" dia":" dias");
-}
-function classeFrescor(iso){ if(!iso) return "fresc-old";
-  const h=(Date.now()-new Date(iso).getTime())/3600000;
-  return h<12?"fresc-ok":h<36?"fresc-mid":"fresc-old"; }
 function embalagem(q,u){ if(q==null||!u) return "";
   if(u==="kg") return q<1? Math.round(q*1000)+" g" : (""+q).replace(".",",")+" kg";
   if(u==="l")  return q<1? Math.round(q*1000)+" ml" : (""+q).replace(".",",")+" L";
@@ -1693,50 +1731,6 @@ function badgesPromo(x){
   return b.length?`<div class="promo-tags">${b.join("")}</div>`:"";
 }
 
-/* ---------- histórico de preço (tocar no mercado) ---------- */
-let HIST_CACHE={};
-function histChartSVG(pts){
-  const w=280,h=60,pad=6,mn=Math.min(...pts),mx=Math.max(...pts),rg=(mx-mn)||1,st=(w-2*pad)/(pts.length-1);
-  const xy=pts.map((p,i)=>[pad+i*st,h-pad-((p-mn)/rg)*(h-2*pad)]);
-  const line=xy.map(c=>`${c[0].toFixed(1)},${c[1].toFixed(1)}`).join(" ");
-  const area=`${pad},${h-pad} ${line} ${(w-pad).toFixed(1)},${h-pad}`;
-  const last=xy[xy.length-1];
-  return `<svg viewBox="0 0 ${w} ${h}" width="100%" height="${h}" preserveAspectRatio="none" role="img" aria-label="Evolução do preço">
-    <polygon fill="var(--green-light)" points="${area}"/>
-    <polyline fill="none" stroke="var(--green)" stroke-width="2" stroke-linejoin="round" points="${line}"/>
-    <circle cx="${last[0].toFixed(1)}" cy="${last[1].toFixed(1)}" r="3" fill="var(--green)"/></svg>`;
-}
-function histHTML(s,mercado){
-  if(!s||!s.pontos||s.pontos.length<2)
-    return `<div class="hist-vazio">Ainda não temos preços de dias anteriores no <b>${esc(mercado)}</b>. O histórico vai aparecendo conforme o app coleta, dia após dia.</div>`;
-  const pts=s.pontos.slice(-30), precos=pts.map(p=>p.preco);
-  const mn=Math.min(...precos), mx=Math.max(...precos), cur=precos[precos.length-1], ini=precos[0];
-  const dif=cur-ini, seta=dif<0?`<span class="h-down">↓ caiu ${brl(Math.abs(dif))}</span>`:dif>0?`<span class="h-up">↑ subiu ${brl(dif)}</span>`:`<span class="h-flat">→ estável</span>`;
-  const recent=pts.slice(-8).reverse();
-  const linhas=recent.map((p,i,arr)=>{ const prev=arr[i+1];
-    const a=prev?(p.preco<prev.preco?`<span class="h-down">↓</span>`:p.preco>prev.preco?`<span class="h-up">↑</span>`:`<span class="h-flat">→</span>`):"";
-    return `<div class="h-row num"><span class="h-data">${dataCurta(p.coletado_em)}</span><span>${brl(p.preco)}</span>${a}</div>`; }).join("");
-  return `<div class="hist-inner">
-    <div class="hist-top">${ic("chart")} Preço nos últimos ${pts.length} dias no <b>${esc(mercado)}</b> — ${seta} desde ${dataCurta(pts[0].coletado_em)}</div>
-    <div style="margin-bottom:10px">${histChartSVG(precos)}</div>
-    <div class="hist-resumo num">menor <b>${brl(mn)}</b> · maior <b>${brl(mx)}</b> · agora <b>${brl(cur)}</b></div>
-    <div class="hist-lista">${linhas}</div>
-  </div>`;
-}
-async function toggleHistorico(ean,mercado,btn){
-  const row=btn.closest(".rank-row")||btn.closest(".mrow")||btn.closest(".row"), aberto=row.nextElementSibling;
-  if(aberto&&aberto.classList.contains("hist-panel")){ aberto.remove(); btn.setAttribute("aria-expanded","false"); return; }
-  btn.setAttribute("aria-expanded","true");
-  const panel=document.createElement("li"); panel.className="hist-panel"; panel.style.listStyle="none";
-  panel.innerHTML=`<div class="hist-inner"><div class="hist-top">Carregando histórico…</div></div>`;
-  row.after(panel);
-  try{ let d=HIST_CACHE[ean];
-    if(!d){ d=await fetchAuth(`${API}/historico/${encodeURIComponent(ean)}`).then(r=>r.json()); HIST_CACHE[ean]=d; }
-    const s=(d.series||[]).find(x=>x.mercado===mercado);
-    panel.innerHTML=histHTML(s,mercado);
-  }catch(e){ panel.innerHTML=`<div class="hist-inner"><div class="hist-vazio">Não consegui carregar o histórico agora.</div></div>`; }
-}
-
 /* ---------- tema claro / escuro ---------- */
 function setTemaBtn(){ const dark=document.documentElement.dataset.theme==="dark";
   const b=$("#btnTema"); if(b){ b.innerHTML=ic(dark?"sun":"moon"); b.setAttribute("aria-label",dark?"Usar tema claro":"Usar tema escuro"); }
@@ -1746,43 +1740,55 @@ function toggleTema(){ const dark=document.documentElement.dataset.theme==="dark
   try{ localStorage.setItem("mb-theme",novo); }catch(e){} setTemaBtn(); }
 
 /* ---------- drawer de produto (detalhe + histórico) ---------- */
-let DRAWER={ean:null,hist:null,periodo:30,mercado:null,cheap:null};
+let DRAWER={ean:null,hist:null,periodo:30,mercado:null};
 const PERIODOS=[{d:7,l:"7 dias"},{d:14,l:"14 dias"},{d:30,l:"30 dias"},{d:90,l:"3 meses"}];
-function _serie(m){ return (DRAWER.hist?.series||[]).find(s=>s.mercado===m)?.pontos||[]; }
-function _janela(pts,dias){ const lim=Date.now()-dias*86400000; return pts.filter(p=>new Date(p.coletado_em).getTime()>=lim); }
-function _variacao(pts,dias){ const f=_janela(pts,dias); if(f.length<2) return null;
-  const a=f[0].preco, b=f[f.length-1].preco, abs=b-a; return {abs,pct:a?abs/a*100:0,dir:abs<-0.001?"down":abs>0.001?"up":"flat"}; }
-function _veredito(pts){ const f=_janela(pts,30); if(f.length<4) return null;
-  const cur=f[f.length-1].preco, avg=f.reduce((s,p)=>s+p.preco,0)/f.length, pct=avg?(cur-avg)/avg*100:0;
-  if(pct<=-5) return {c:"bom",t:"Preço bom",s:`${Math.abs(pct).toFixed(1).replace(".",",")}% abaixo da média dos últimos 30 dias`};
-  if(pct>=5)  return {c:"alto",t:"Preço alto",s:`${pct.toFixed(1).replace(".",",")}% acima da média dos últimos 30 dias`};
-  return {c:"normal",t:"Preço normal",s:"próximo da média dos últimos 30 dias"}; }
-function _pontoEm(pts,dias){ if(!pts.length) return null; const alvo=Date.now()-dias*86400000;
-  let best=null,bd=Infinity; pts.forEach(p=>{ const d=Math.abs(new Date(p.coletado_em).getTime()-alvo); if(d<bd){bd=d;best=p;} }); return best; }
-function _pontosChave(){
-  const pts=_serie(DRAWER.mercado); if(pts.length<2) return "";
-  const hoje=pts[pts.length-1], p7=_pontoEm(pts,7), p30=_pontoEm(pts,30);
-  const linha=(l,p)=> p?`<div class="pt"><span class="l">${l}</span><span class="v num">${brl(p.preco)}</span></div>`:"";
-  return `<div class="dp-pontos">${linha("Hoje",hoje)}${(p7&&p7!==hoje)?linha("7 dias atrás",p7):""}${(p30&&p30!==hoje&&p30!==p7)?linha("30 dias atrás",p30):""}</div>`;
+// "subiu R$ 5,45 nos últimos 7 dias" e o selo de preço bom/normal/alto: saem da MESMA linha do gráfico (menor preço
+// de cada dia). O histórico só guarda mudanças, então o valor de um dia é o último preço conhecido até ele.
+function _tendenciaHTML(){
+  let html=""; const sem=_dadosFaixa(8), mes=_dadosFaixa(30);
+  if(sem){ const i=sem.mins.findIndex(v=>v!=null), u=_ultimo(sem.mins);
+    if(u>i){ const dif=sem.mins[u]-sem.mins[i], dir=dif<-0.004?"down":dif>0.004?"up":"flat";
+      const quando=i===0&&sem.keys.length===8?"nos últimos 7 dias":`desde ${dataCurta(sem.keys[i]+"T12:00:00")}`;
+      html+=`<div class="dp-var ${dir}">${dir==="down"?"↓":dir==="up"?"↑":"→"} ${dir==="flat"?"estável":brl(Math.abs(dif))} ${quando}</div>`; } }
+  const vs=mes?mes.mins.filter(v=>v!=null):[];
+  if(vs.length>=14){   // com menos de duas semanas a média não diz nada
+    const cur=vs[vs.length-1], med=vs.reduce((a,b)=>a+b,0)/vs.length, pct=med?(cur-med)/med*100:0, n=Math.abs(pct).toFixed(1).replace(".",",");
+    const [c,tit,sub]=pct<=-5?["bom","Preço bom",`${n}% abaixo da média dos últimos 30 dias`]:pct>=5?["alto","Preço alto",`${n}% acima da média dos últimos 30 dias`]:["normal","Preço normal","próximo da média dos últimos 30 dias"];
+    html+=`<div class="verdict ${c}"><span class="vdot"></span><div><div class="vt">${tit}</div><div class="vs">${sub}</div></div></div>`; }
+  return html;
 }
-// escapa string p/ dentro de um JS string em atributo onclick (aspas/barras)
-function jsesc(s){ return String(s==null?"":s).replace(/\\/g,"\\\\").replace(/'/g,"\\'").replace(/"/g,"&quot;"); }
-
+// preço de UM mercado hoje, 7 e 30 dias atrás (o que valia naquele dia; antes de o histórico começar, nada)
+function _pontosChave(){
+  const s=(DRAWER.hist?.series||[]).find(x=>x.mercado===DRAWER.mercado), fx=_dadosFaixa(31); if(!s||!fx) return "";
+  const vals=_valsMercado(s,fx.keys), u=_ultimo(vals), n=fx.keys.length; if(u<0) return "";
+  const linha=(l,i)=>i>=0&&vals[i]!=null?`<div class="pt"><span class="l">${l}</span><span class="v num">${brl(vals[i])}</span></div>`:"";
+  const h=linha("7 dias atrás",n-8)+linha("30 dias atrás",n-31);
+  return h?`<div class="dp-pontos">${linha(u===n-1?"Hoje":`Em ${dataCurta(fx.keys[u]+"T12:00:00")}`,u)}${h}</div>`:"";
+}
+// só o último toque abre a gaveta (internet lenta + vários toques); se demorar, avisa que está vindo
+let GAVETA=0;
+async function _abreGaveta(busca,monta){
+  const n=++GAVETA, t=PEDIDO, vale=()=>n===GAVETA&&t===PEDIDO, lento=setTimeout(()=>{ if(vale()) toast("Abrindo…",15000); },600);
+  let d=null; try{ d=await busca(); }catch(e){}
+  clearTimeout(lento); const av=$("#toast"); if(av&&av.textContent==="Abrindo…"&&n===GAVETA) av.classList.remove("show");
+  if(!vale()) return;
+  if(d) monta(d); else toast("Não consegui abrir. Confira a internet e tente de novo.");
+}
 // drawer de item FRESCO: MESMA cara do drawer de produto (preço + mercado + gráfico
 // + lista "Comparar mercados" + rodapé "Adicionar à lista"). Frescos hoje são livres
-// (sem paywall) — os preços atuais vêm do FRESCO_REG; o histórico do /historico-fresco.
-async function abrirFresco(chave, nome){
-  const g=FRESCO_REG[chave]||{precos:[],nome,modo:"kg"};
-  try{
-    const hist=await fetch(`${API}/historico-fresco/${encodeURIComponent(chave)}`).then(r=>r.json());
+// (sem paywall): os preços atuais vêm do card (FRESCOS); o histórico, do /historico-fresco.
+function abrirFresco(i){
+  const g=FRESCOS[i]; if(!g) return;
+  const sec=g.secao==="carnes"||g.secao==="bandeja"?`?secao=${g.secao}`:"";
+  return _abreGaveta(()=>pega(`${API}/historico-fresco/${encodeURIComponent(g.chave)}${sec}`,fetch), hist=>{
     const histMkts=(hist.series||[]).filter(s=>s.pontos&&s.pontos.length).map(s=>s.mercado);
     const cheapMkt=(g.precos&&g.precos[0])?g.precos[0].mercado:null;   // mercado mais barato hoje
     const primary=(cheapMkt&&histMkts.includes(cheapMkt))?cheapMkt:(histMkts[0]||cheapMkt);
     const bandeja=g.modo==="bandeja", suf=bandeja?"":uniRot(g.rotulo,g.unidade);
-    DRAWER={ean:null, hist, periodo:30, mercado:histMkts.length>1?"__todos__":primary, cheap:primary, prod:null, fresco:{chave,nome,g,modo:g.modo||"kg"},
+    DRAWER={ean:null, hist, periodo:30, mercado:histMkts.length>1?"__todos__":primary, prod:null, fresco:{chave:g.chave,nome:g.nome,g,modo:g.modo},
       hoje:(g.precos||[]).map(l=>({mercado:l.mercado, preco:bandeja?l.preco:((l.comp!=null)?l.comp:l.preco), cor:l.cor_badge, suf}))};
     renderDrawerFresco();
-  }catch(e){ /* ignora */ }
+  });
 }
 // filtro do gráfico. Quando as barras "Preço hoje em cada mercado" aparecem (elas já trocam de
 // mercado no toque), fica só o "Visão geral" pra voltar — sem repetir os mercados em chips.
@@ -1795,12 +1801,7 @@ function renderDrawerFresco(){
   const f=DRAWER.fresco||{}, g=f.g||{precos:[]}, nome=f.nome||"", bandeja=f.modo==="bandeja";
   const rk=g.precos||[], best=rk[0];
   const uG=uniRot(g.rotulo,g.unidade);
-  const naLista=g.chave&&CESTA_EANS.has("f:"+g.chave);
-  const cheapPts=_serie(DRAWER.cheap);
-  const v=_variacao(cheapPts,7);
-  const varHTML=v?`<div class="dp-var ${v.dir}">${v.dir==="down"?"↓":v.dir==="up"?"↑":"→"} ${v.dir==="flat"?"estável":brl(Math.abs(v.abs))} nos últimos 7 dias</div>`:"";
-  const ver=_veredito(cheapPts);
-  const verHTML=ver?`<div class="verdict ${ver.c}"><span class="vdot"></span><div><div class="vt">${ver.t}</div><div class="vs">${ver.s}</div></div></div>`:"";
+  const naLista=CESTA_EANS.has("f:"+f.chave);
   const mkts=(DRAWER.hist?.series||[]).filter(s=>s.pontos&&s.pontos.length).map(s=>s.mercado);
   const mktTabs=mkts.length>1?_chipsMercado(mkts):"";
   const perTabs=`<div class="tabs" id="drPer">${PERIODOS.map(p=>`<button class="tab ${p.d===DRAWER.periodo?"on":""}" onclick="drSetPeriodo(${p.d})">${p.l}</button>`).join("")}</div>`;
@@ -1812,7 +1813,6 @@ function renderDrawerFresco(){
     return `<li class="${i===0?"best":""}">${badgeMini({nome:l.mercado,cor_badge:l.cor_badge})}<span class="nm">${esc(l.mercado)}</span>${i===0?'<span class="best-lbl">menor preço</span>':""}<span class="pr num">${precoTxt}${raw}</span>${verLinkTxt(l.url,l.mercado)}</li>`;
   }).join("");
   const precoTop=bandeja?brl(g.menor_pacote):`${brl(g.menor_preco)}${uG}`;
-  const chave=g.chave||f.chave;
   const ov=document.createElement("div"); ov.className="drawer-ov"; ov.id="drawerOv";
   ov.setAttribute("onclick","fecharProduto(event)");
   ov.innerHTML=`<div class="drawer" role="dialog" aria-modal="true" aria-label="Detalhes do item fresco">
@@ -1823,7 +1823,7 @@ function renderDrawerFresco(){
       <div class="dp-price-lbl">${bandeja?"Bandeja a partir de hoje":"Menor preço hoje"}</div>
       <div class="dp-preco num">${precoTop}</div>
       ${best?`<div class="dp-mkt">${badgeMini({nome:best.mercado,cor_badge:best.cor_badge})} ${esc(best.mercado)}</div>`:""}
-      ${varHTML}${verHTML}
+      ${_tendenciaHTML()}
       <div class="dp-sec">Histórico de preço</div>
       ${perTabs}${mktTabs}
       <div id="drChart"></div>
@@ -1832,7 +1832,7 @@ function renderDrawerFresco(){
       <p class="per-nota" style="margin-top:12px">Frescos são casados pelo nome (sem código de barras); comparamos pelo preço por kg, e o histórico cresce conforme a coleta.</p>
     </div>
     <div class="drawer-foot">
-      <button class="btn-primary" style="margin:0" onclick="addFrescoDrawer('${jsesc(chave)}','${jsesc(nome)}',this)">${naLista?"✓ já está na lista":"Adicionar à lista"}</button>
+      <button class="btn-primary" id="drAdd" style="margin:0" onclick="addFrescoDrawer(this)">${naLista?"✓ já está na lista":"Adicionar à lista"}</button>
       <button class="drawer-voltar" type="button" onclick="fecharProduto()">← Voltar</button>
     </div>
   </div>`;
@@ -1841,43 +1841,29 @@ function renderDrawerFresco(){
   _gavetaAbriu();
   drRenderChart();
 }
-async function addFrescoDrawer(chave,nome,btn){
-  if(!estaLogado()){ abrirCadastro(()=>addFrescoDrawer(chave,nome,btn)); return; }
-  const ok=await listaSet("f:"+chave,{nome,quantidade:1,comprado:false});
-  if(ok){ CESTA_EANS.add("f:"+chave); if(btn){ btn.textContent="✓ já está na lista"; }
-    atualizarBadge();
-    // reflete no card lá atrás, se ainda estiver na tela
-    const sel=(window.CSS&&CSS.escape)?CSS.escape(chave):chave;
-    document.querySelectorAll(`.btn-add[data-chave="${sel}"]`).forEach(b=>_estadoBtnAdd(b,true));
-  } else if(btn){ btn.textContent="!"; }
+async function addFrescoDrawer(btn){
+  if(!estaLogado()){ abrirCadastro(()=>addFrescoDrawer(btn)); return; }
+  const f=DRAWER.fresco; if(!f) return;
+  if(await listaAdd([{ean:"f:"+f.chave,nome:f.nome}])) entrouNaLista(["f:"+f.chave]); else toast(SEM_SALVAR);
 }
-async function abrirProduto(ean){
-  try{
-    // com o login junto: o servidor só manda QUAL mercado tem o menor preço pra quem tem PouPou+
-    const [prod,hist]=await Promise.all([
-      fetchAuth(`${API}/produto/${encodeURIComponent(ean)}`).then(r=>r.json()),
-      fetchAuth(`${API}/historico/${encodeURIComponent(ean)}`).then(r=>r.json())
-    ]);
-    const rk=prod.ranking||[];
-    // sem PouPou+ a resposta vem sem a loja: o histórico é UMA linha ("menor preço do dia",
-    // mercado null) e nada vem pré-selecionado — antes o filtro abria no mercado mais barato
-    const cheap=rk[0]?.mercado||null;
-    // abre na "Visão geral" (menor preço do dia + faixa entre os mercados), não numa loja só
-    DRAWER={ean,hist,periodo:30,mercado:cheap?"__todos__":null,cheap,prod,
-      hoje:cheap?rk.map(l=>({mercado:l.mercado,preco:l.preco,cor:l.cor_badge})):null};
-    renderDrawer(prod);
-  }catch(e){ /* ignora */ }
+// com o login junto: o servidor só manda QUAL mercado tem o menor preço pra quem tem PouPou+
+async function dadosProduto(ean){ const e=encodeURIComponent(ean);
+  const [prod,hist]=await Promise.all([pega(`${API}/produto/${e}`),pega(`${API}/historico/${e}`)]); return {prod,hist}; }
+function abrirProduto(ean){ return _abreGaveta(()=>dadosProduto(ean), d=>montaGaveta(ean,d)); }
+function montaGaveta(ean,{prod,hist},periodo){
+  // sem PouPou+ a resposta vem sem a loja: o histórico é UMA linha ("menor preço do dia", mercado null) e nada vem
+  // pré-selecionado. Com PouPou+ abre na "Visão geral" (menor preço do dia + barras de cada mercado), não numa loja só
+  const rk=prod.ranking||[], aberto=!!(rk[0]&&rk[0].mercado);
+  DRAWER={ean,hist,prod,periodo:periodo||30,mercado:aberto?"__todos__":null,
+    hoje:aberto?rk.map(l=>({mercado:l.mercado,preco:l.preco,cor:l.cor_badge})):null};
+  renderDrawer(prod);
 }
 function fecharProduto(ev,manterHist){ if(ev&&ev.target!==ev.currentTarget) return;
   const ov=$("#drawerOv"); if(ov) ov.remove(); document.body.classList.remove("gaveta-aberta"); document.removeEventListener("keydown",_escFecha);
-  // fechou pelo botão/fundo/Esc: desfaz o estado que a gaveta empilhou no histórico
-  if(!manterHist && history.state&&history.state.gaveta){ _ignorarPop=true; history.back(); } }
-// botão "voltar" do celular fecha a gaveta em vez de sair do app (o mais intuitivo pra quem
-// não acha o Fechar). Abrir a gaveta empilha {gaveta:1}; o voltar desempilha e fecha.
-let _ignorarPop=false;
+  // fechou pelo botão/fundo/Esc: desfaz a entrada que a gaveta pôs no histórico
+  if(!manterHist && (history.state||{}).gaveta){ _ignorarPop=true; history.back(); } }
 function _gavetaAbriu(){ document.body.classList.add("gaveta-aberta");   // aparelho sem :has (iOS < 15.4): esconde o aviso de cookies
-  if(!(history.state&&history.state.gaveta)){ try{ history.pushState({gaveta:1},""); }catch(e){} } }
-addEventListener("popstate",()=>{ if(_ignorarPop){ _ignorarPop=false; return; } fecharProduto(null,true); });
+  if(!(history.state||{}).gaveta) _porCima({gaveta:1}); }
 // card inteiro abre a comparação (menos o "+" e links): alvo grande pra quem tem dificuldade
 function cardAbre(ev,card){ if(ev.target.closest("button, a, input, label")) return;
   const b=card.querySelector(".btn-compare"); if(b) b.click(); }
@@ -1889,11 +1875,6 @@ function renderDrawer(prod){
   const prem=best ? !!best.mercado : acessoPremium();
   marcaConferencia(best);
   const naCesta=CESTA_EANS.has(prod.ean);
-  const cheapPts=_serie(DRAWER.cheap);
-  const v=_variacao(cheapPts,7);
-  const varHTML=v?`<div class="dp-var ${v.dir}">${v.dir==="down"?"↓":v.dir==="up"?"↑":"→"} ${v.dir==="flat"?"estável":brl(Math.abs(v.abs))} nos últimos 7 dias</div>`:"";
-  const ver=_veredito(cheapPts);
-  const verHTML=ver?`<div class="verdict ${ver.c}"><span class="vdot"></span><div><div class="vt">${ver.t}</div><div class="vs">${ver.s}</div></div></div>`:"";
   const mkts=(DRAWER.hist?.series||[]).filter(s=>s.pontos&&s.pontos.length).map(s=>s.mercado);
   // sem PouPou+: nenhum nome de mercado no filtro — 1 linha (menor preço do dia) + cadeado
   const mktTabs=!prem
@@ -1912,11 +1893,11 @@ function renderDrawer(prod){
     <div class="drawer-scroll">
       <h2 class="dp-nome">${esc(prod.nome)}</h2>
       <div class="dp-price-lbl">Menor preço hoje</div>
-      <div class="dp-preco num">${brl(prod.menor_preco)}</div>
+      <div class="dp-preco num">${brl(prod.menor_preco)}${prod.por_medida?` <small>${porMedida(prod.por_medida)}</small>`:""}</div>
       ${best?(prem
         ? `<div class="dp-mkt">${badgeMini({nome:best.mercado,cor_badge:best.cor_badge})} ${esc(best.mercado)}</div>`
         : `<button type="button" class="dp-mkt oculto" onclick="abrirCadeado(event,this)">${ic("lock")} <span>desbloqueie pra ver o mercado</span></button>`):""}
-      ${varHTML}${verHTML}
+      ${_tendenciaHTML()}
       <div class="dp-sec">Histórico de preço</div>
       ${perTabs}${mktTabs}
       <div id="drChart"></div>
@@ -1933,7 +1914,7 @@ function renderDrawer(prod){
             </div>
           </div>`}
     </div>
-    ${drFoot(`addCesta('${prod.ean}',this)`, naCesta, !prem)}
+    ${drFoot(`addCesta('${prod.ean}')`, naCesta, !prem)}
   </div>`;
   document.body.appendChild(ov);
   document.addEventListener("keydown",_escFecha);
@@ -1945,12 +1926,12 @@ function renderDrawer(prod){
 function drFoot(onAdd, naLista, travado){
   const add=naLista?"✓ já está na lista":"Adicionar à lista";
   const voltar=`<button class="drawer-voltar" type="button" onclick="fecharProduto()">← Voltar</button>`;
-  if(!travado) return `<div class="drawer-foot"><button class="btn-primary" style="margin:0" onclick="${onAdd}">${add}</button>${voltar}</div>`;
+  if(!travado) return `<div class="drawer-foot"><button class="btn-primary" id="drAdd" style="margin:0" onclick="${onAdd}">${add}</button>${voltar}</div>`;
   const gratis=!estaLogado() || (!trialJaUsado() && plano()!=="assinante");
   const txt=(acessoPremium()||planoIncerto())?"Ver onde está mais barato":(gratis?"Ver onde está mais barato — grátis":"Assine e veja onde está mais barato");
   return `<div class="drawer-foot">
     <button class="btn-primary dr-cta" type="button" onclick="abrirCadeado(event,this)">${ic("lock")} ${txt}</button>
-    <div class="dr-foot-row"><button class="drawer-sec" type="button" onclick="${onAdd}">${add}</button>${voltar}</div></div>`;
+    <div class="dr-foot-row"><button class="drawer-sec" id="drAdd" type="button" onclick="${onAdd}">${add}</button>${voltar}</div></div>`;
 }
 function drSetPeriodo(d){ DRAWER.periodo=d; document.querySelectorAll("#drPer .tab").forEach((b,i)=>b.classList.toggle("on",PERIODOS[i].d===d)); drRenderChart(); }
 function drSetMercado(m){ DRAWER.mercado=m; document.querySelectorAll("#drMkts .tab").forEach(b=>b.classList.toggle("on",b.dataset.m===m)); drRenderChart(); }
@@ -1981,28 +1962,27 @@ function _diasJanela(listas,periodo){
   while(k<=ult && out.length<400){ out.push(k); k=_dkAdd(k,1); }
   return out;
 }
-// valor de cada dia = último preço conhecido até aquele dia (o histórico só guarda mudanças);
-// depois do último registro da série (a loja parou de vender) fica vazio
-function _valoresDia(pontos,keys,campo){
+// valor de cada dia = último preço conhecido até aquele dia (o histórico só guarda mudanças). Quem vende hoje vale
+// até o fim do gráfico; quem parou de vender fica vazio depois do último dia em que foi visto
+function _valoresDia(pontos,keys,campo,vendeHoje){
   const ps=(pontos||[]).slice().sort((a,b)=>String(a.coletado_em)<String(b.coletado_em)?-1:1);
   if(!ps.length) return keys.map(()=>null);
-  const fim=_dk(ps[ps.length-1].coletado_em); let i=0, cur=null;
+  const fim=vendeHoje?"9999":_dk(ps[ps.length-1].coletado_em); let i=0, cur=null;
   return keys.map(k=>{
     while(i<ps.length && _dk(ps[i].coletado_em)<=k){ const v=campo?ps[i][campo]:null; cur=+(v!=null?v:ps[i].preco); i++; }
     return k>fim?null:cur; });
 }
-// menor e maior preço de cada dia entre os mercados
-function _dadosFaixa(){
-  let ss=(DRAWER.hist?.series||[]).filter(s=>s.pontos&&s.pontos.length);
-  // só os mercados que estão no ranking de hoje (o /historico pode trazer loja desativada)
-  const ativos=new Set((DRAWER.hoje||[]).map(h=>h&&h.mercado).filter(Boolean));
-  if(ativos.size){ const f=ss.filter(s=>ativos.has(s.mercado)); if(f.length) ss=f; }
-  const keys=_diasJanela(ss.map(s=>s.pontos),DRAWER.periodo);
+const _valsMercado=(s,keys)=>_valoresDia(s.pontos,keys,DRAWER.fresco&&DRAWER.fresco.modo==="bandeja"?"pacote":"preco",
+  (DRAWER.hoje||[]).some(h=>h&&h.mercado===s.mercado));
+// menor e maior preço de cada dia entre os mercados (o servidor só manda mercado ligado)
+function _dadosFaixa(periodo){
+  const ss=(DRAWER.hist?.series||[]).filter(s=>s.pontos&&s.pontos.length);
+  const keys=_diasJanela(ss.map(s=>s.pontos),periodo||DRAWER.periodo);
   if(!keys.length) return null;
   if(ss.length===1 && !ss[0].mercado){   // visitante: o servidor já manda o menor (preco) e o maior do dia
     return {keys, mins:_valoresDia(ss[0].pontos,keys,"preco"), maxs:_valoresDia(ss[0].pontos,keys,"maior"), n:null};
   }
-  const vs=ss.map(s=>_valoresDia(s.pontos,keys));
+  const vs=ss.map(s=>_valsMercado(s,keys));
   const col=i=>vs.map(v=>v[i]).filter(x=>x!=null);
   return {keys,
     mins:keys.map((_,i)=>{ const a=col(i); return a.length?Math.min(...a):null; }),
@@ -2116,7 +2096,7 @@ function drRenderMercado(host,m){
   const s=(DRAWER.hist?.series||[]).find(x=>x.mercado===m);
   const fx=_dadosFaixa();
   if(!s||!s.pontos||!fx){ host.innerHTML=_vazioChart(`Ainda não há preços de <b>${esc(m)}</b> nesse período.`)+_barrasHoje(m); return; }
-  const vals=_valoresDia(s.pontos,fx.keys);
+  const vals=_valsMercado(s,fx.keys);
   if(vals.filter(v=>v!=null).length<2){ host.innerHTML=_vazioChart(`Ainda não há preços suficientes de <b>${esc(m)}</b> nesse período.`)+_barrasHoje(m); return; }
   const AZ="var(--focus)";
   const leg=`<span><i style="background:${AZ}"></i>${esc(m)}</span><span><i class="tracej"></i>menor preço do dia</span>`;
@@ -2136,31 +2116,6 @@ function drRenderMercado(host,m){
 }
 
 /* ---------- card de produto (e-commerce) + ranking de preços ---------- */
-function linhaRank(l,pos,best,ean){
-  const cor=l.cor_badge||"#8a8a8a",txt=corTexto(cor);
-  const menor=best?`<span class="rank-menor">menor</span>`:"";
-  const off=l.desconto_pct?`<span class="tag-off">${l.desconto_pct}% OFF</span>`:"";
-  const fid=seloOferta(l);
-  const site_=l.so_no_site?`<span class="tag-site">só no site</span>`:"";
-  const tags=(off||fid||site_)?`<span class="rank-tags">${off}${fid}${site_}</span>`:"";
-  const de=l.preco_de?`<span class="de num">${brl(l.preco_de)}</span>`:"";
-  return `<li class="rank-row ${best?"best":""}">
-    <span class="rank-pos">${pos}</span>
-    <span class="badge" style="background:${cor};color:${txt}" aria-hidden="true">${esc(iniciais(l.mercado))}</span>
-    <button class="rank-info" type="button" aria-expanded="false" title="Ver preço nos dias anteriores no ${esc(l.mercado)}" onclick="toggleHistorico('${ean}','${esc(l.mercado)}',this)">
-      <span class="rank-nome">${esc(l.mercado)} <span class="rank-fresc ${classeFrescor(l.coletado_em)}" title="atualizado ${relTempo(l.coletado_em)}">●</span> <span class="rank-hist">histórico</span></span>${tags}
-    </button>
-    ${verLink(l.url,l.mercado)}
-    <span class="rank-price"><span class="v num">${brl(l.preco)}</span>${de}${menor}</span>
-  </li>`;
-}
-function toggleLojas(rid,btn){
-  const el=document.getElementById(rid); if(!el) return;
-  const rk=JSON.parse(el.dataset.rk||"[]"), ean=el.dataset.ean;
-  if(btn.getAttribute("aria-expanded")==="true"){ el.innerHTML=""; el.hidden=true; btn.setAttribute("aria-expanded","false"); return; }
-  el.innerHTML=`<ol class="rank">${rk.map((l,i)=>linhaRank(l,i+1,i===0,ean)).join("")}</ol>`;
-  el.hidden=false; btn.setAttribute("aria-expanded","true");
-}
 // diferença entre o mercado mais caro e o mais barato: é o "por que comparar" do app
 function economiaChip(rk){
   if(!rk||rk.length<2) return "";
@@ -2180,8 +2135,7 @@ function cardProduto(p){
   const rk=p.ranking||[], emb=embalagem(p.qtd_embalagem,p.unidade);
   const naCesta=CESTA_EANS.has(p.ean);
   const best=rk[0];
-  const rid="rk"+String(p.ean).replace(/\W/g,"");
-  const add=`<button class="btn-add ${naCesta?"in":""}" type="button" aria-pressed="${naCesta}" aria-label="${naCesta?`Tirar ${esc(p.nome)} da lista`:`Adicionar ${esc(p.nome)} à lista`}" title="${naCesta?"Tirar da lista":"Adicionar à lista"}" data-ean="${esc(p.ean)}" data-nome="${esc(p.nome)}" onclick="alternarCesta('${p.ean}',this)">${naCesta?"✓":"+"}</button>`;
+  const add=`<button class="btn-add ${naCesta?"in":""}" type="button" aria-pressed="${naCesta}" aria-label="${naCesta?`Tirar ${esc(p.nome)} da lista`:`Adicionar ${esc(p.nome)} à lista`}" title="${naCesta?"Tirar da lista":"Adicionar à lista"}" data-ean="${esc(p.ean)}" data-nome="${esc(p.nome)}" onclick="alternarLista(this)">${naCesta?"✓":"+"}</button>`;
   const price=`<div class="prod-price">
       <span class="lbl-menor">menor preço</span>
       <div class="prod-preco num">${brl(p.menor_preco)}</div>
@@ -2197,53 +2151,55 @@ function cardProduto(p){
   return `<article class="prod${rk.length?" clicavel":""}"${rk.length?` onclick="cardAbre(event,this)"`:""}>
     <div class="prod-top">${thumb(p.imagem_url,p.nome,p.ean)}
       <div class="prod-info"><h3 class="prod-nome">${esc(p.nome)}</h3>
-        ${emb?`<div class="prod-meta">${esc(emb)}</div>`:""}${price}</div></div>
+        ${emb?`<div class="prod-meta">${esc(emb+(p.por_medida?" · "+porMedida(p.por_medida):""))}</div>`:""}${price}</div></div>
     <div class="prod-foot">${compare}${add}</div>
   </article>`;
 }
-function render(lista,contexto){
-  ctx.textContent=contexto;
-  if(!lista.length){ saida.innerHTML=`<p class="state"><span class="big">${ic("search")}</span>Nada encontrado. Tente outro termo ou categoria.</p>`; return; }
-  saida.innerHTML=`<div class="grid">${lista.map(cardProduto).join("")}</div>`;
+const NADA=`<p class="state"><span class="big">${ic("search")}</span>Nada encontrado. Tente outro termo ou categoria.</p>`;
+const milhar=n=>Number(n||0).toLocaleString("pt-BR");
+// "Ver mais": sabe o endereço e de onde continuar; os novos entram na grade logo acima dele
+function btnMais(url,ini,tem,modo,secao){ return tem?`<button class="btn-ghost ver-mais" type="button" data-url="${esc(url)}" data-ini="${ini}"${secao?` data-modo="${esc(modo)}" data-secao="${esc(secao)}"`:""} onclick="verMais(this)">Ver mais</button>`:""; }
+async function verMais(b){
+  if(b.dataset.ocupado) return; b.dataset.ocupado="1"; b.textContent="Carregando…";
+  const {url,modo,secao}=b.dataset, ini=+b.dataset.ini;
+  try{ const d=await pega(`${url}limite=60&inicio=${ini}`), its=d.produtos||d.itens, fim=ini+its.length;
+    b.previousElementSibling.insertAdjacentHTML("beforeend",its.map(x=>secao?cardPerecivel(x,modo,secao):cardProduto(x)).join(""));
+    if(secao?fim<d.total:d.tem_mais) b.dataset.ini=fim;
+    else b.outerHTML=!secao&&fim<d.total?`<p class="per-nota fim-lista">Para achar os outros, use a busca.</p>`:"";
+  }catch(e){ toast(SEM_NET); }
+  b.textContent="Ver mais"; delete b.dataset.ocupado;
 }
-async function loadCategoria(slug,nome){ catAtiva=slug; marcarNav();
-  saida.innerHTML=esqueleto(6); ctx.textContent="";
-  try{ const d=await fetchAuth(`${API}/categoria/${slug}?limite=60`).then(r=>r.json());
-    if(catAtiva!==slug) return;   // a pessoa já abriu outra tela (ex.: a de pagamento): não entra por cima
-    render(d.produtos,`${d.produtos.length} produtos em ${d.categoria.nome}`);
-  }catch(e){ if(catAtiva===slug) saida.innerHTML=`<p class="state">Erro ao carregar.</p>`; } }
-let BUSCA_Q="", BUSCA_TIPOS=[], BUSCA_LOG_T=null;
-function buscaTipo(btn){ loadBusca(BUSCA_Q, btn.dataset.t||null); }
-function barraTipos(ativo){ // "Todos · Longa vida · Condensado · Em pó…" (vem do servidor, a partir dos resultados)
-  if(!BUSCA_TIPOS.length) return "";
+async function loadCategoria(slug,nome){
+  const t=abreTela("categoria",[slug,nome],esqueleto(6)), n=Math.min(120,Math.max(60,TELA.cards)), url=`${API}/categoria/${encodeURIComponent(slug)}?`;
+  try{ const d=await pega(`${url}limite=${n}`), its=d.produtos;
+    mostra(t, its.length?`<div class="grid">${its.map(cardProduto).join("")}</div>${btnMais(url,n,d.tem_mais)}`:NADA, `${milhar(d.total)} produtos em ${d.categoria.nome}`);
+  }catch(e){ telaErro(t); } }
+let BUSCA_LOG_T=null;
+function buscaTipo(btn){ loadBusca(btn.parentElement.dataset.q, btn.dataset.t||null); }
+function barraTipos(q,tipos,ativo){ // "Todos · Longa vida · Condensado · Em pó…" (vem do servidor, a partir dos resultados)
+  if(!tipos.length) return "";
   const b=(t,rot,n)=>`<button class="tab ${(ativo||"")===t?"on":""}" type="button" data-t="${esc(t)}" onclick="buscaTipo(this)">${esc(rot)}${n?` <span class="muted">${n}</span>`:""}</button>`;
-  return `<div class="tabs busca-tipos" role="group" aria-label="Filtrar por tipo">${b("","Todos")}${BUSCA_TIPOS.map(t=>b(t.tipo,t.rotulo.charAt(0).toUpperCase()+t.rotulo.slice(1),t.n)).join("")}</div>`;
+  return `<div class="tabs busca-tipos" role="group" aria-label="Filtrar por tipo" data-q="${esc(q)}">${b("","Todos")}${tipos.map(t=>b(t.tipo,t.rotulo.charAt(0).toUpperCase()+t.rotulo.slice(1),t.n)).join("")}</div>`;
 }
-async function loadBusca(q,tipo){ catAtiva=null; marcarNav(); clearTimeout(BUSCA_LOG_T);
-  if(q.length<2){ saida.innerHTML=""; ctx.textContent=""; return; }
-  saida.innerHTML=esqueleto(6);
-  try{ const d=await fetchAuth(`${API}/buscar?q=${encodeURIComponent(q)}${tipo?`&tipo=${encodeURIComponent(tipo)}`:""}`).then(r=>r.json());
+async function loadBusca(q,tipo){
+  clearTimeout(BUSCA_LOG_T); if(q.length<2) return;
+  const t=abreTela("busca",[q,tipo||null],esqueleto(6));
+  try{ const d=await pega(`${API}/buscar?q=${encodeURIComponent(q)}${tipo?`&tipo=${encodeURIComponent(tipo)}`:""}`);
+    if(t!==PEDIDO) return;
     const per=d.pereciveis||[], res=d.resultados||[];
-    if(!tipo){ BUSCA_Q=q; BUSCA_TIPOS=d.tipos||[]; } // botões vêm da busca sem filtro
     // conta a busca pro painel só quando a pessoa PAROU de digitar (sem os pedaços "co", "coc")
-    clearTimeout(BUSCA_LOG_T);
     if(!tipo) BUSCA_LOG_T=setTimeout(()=>{ try{ fetch(`${API}/busca-log`,{method:"POST",headers:{"Content-Type":"application/json"},
       body:JSON.stringify({q,n:res.length+per.length}),keepalive:true}).catch(()=>{}); }catch(e){} },1500);
-    ctx.textContent=`${res.length} resultado(s)${per.length?` + ${per.length} fresco(s)`:""} para “${q}”`;
-    if(!res.length && !per.length){
-      saida.innerHTML=`<p class="state"><span class="big">${ic("search")}</span>Nada encontrado. Tente outro termo ou categoria.</p>`; return;
-    }
     // frescos na frente só quando a busca É de fresco (picanha, banana); em "arroz"/"leite"
     // os embalados vêm primeiro — o servidor decide (frescos_primeiro).
     const blocoFrescos=per.length?blocoPereciveis(per):"";
     const blocoProdutos=res.length?`<div class="sec-title">${ic("cat_outros")} Embalados e industrializados <span class="muted">com código de barras</span></div><div class="grid">${res.map(cardProduto).join("")}</div>`:"";
-    saida.innerHTML=barraTipos(tipo)+(d.frescos_primeiro?blocoFrescos+blocoProdutos:blocoProdutos+blocoFrescos);
-  }catch(e){ saida.innerHTML=`<p class="state">Erro ao buscar.</p>`; } }
+    mostra(t, res.length||per.length?barraTipos(q,d.tipos||[],tipo)+(d.frescos_primeiro?blocoFrescos+blocoProdutos:blocoProdutos+blocoFrescos):NADA,
+      `${res.length} resultado(s)${per.length?` + ${per.length} fresco(s)`:""} para “${q}”`);
+  }catch(e){ telaErro(t); } }
 
 /* ---------- frescos / ofertas ---------- */
-// guarda o grupo de cada fresco (chave -> {precos, menor_preco, ...}) pra a gaveta
-// mostrar os mercados/valores atuais sem refazer a consulta.
-let FRESCO_REG={};
+let FRESCOS=[];   // cada card de fresco guarda aqui o que a gaveta dele mostra (preços de hoje em cada mercado)
 function blocoPereciveis(per){
   return `<div class="sec-title">${ic("cat_carnes")} Frescos e por peso <span class="muted">preço casado por nome</span></div>
     <p class="per-nota">Carnes, hortifrúti e padaria não têm código de barras universal — o preço é casado pelo nome e pode variar conforme peso ou corte.</p>
@@ -2253,19 +2209,16 @@ function uniRot(rot,uni){ // "R$/kg" -> " /kg" ; fallback pra unidade do item
   if(rot) return " "+rot.replace(/R\$/,"").trim();
   return uni?` /${esc(uni)}`:"";
 }
-function idadeMkt(ce){ // idade do preço DAQUELE mercado (não do grupo) — cor por frescor
-  return ce?`<span class="per-idade ${classeFrescor(ce)}" title="preço coletado ${relTempo(ce)}">${relTempo(ce)}</span>`:"";
-}
 // frescos usam o MESMO card compacto dos industrializados (.prod): thumb + menor preço
-// + mercado + "Comparar preços e histórico" -> gaveta idêntica. Registra o grupo em
-// FRESCO_REG pra a gaveta ler os preços atuais (o /historico-fresco só traz a série).
-function cardPerecivel(g,ord,modo){
-  if(g.chave) FRESCO_REG[g.chave]=Object.assign({},g,{modo});
+// + mercado + "Comparar preços e histórico" -> gaveta idêntica. Guarda o grupo em FRESCOS
+// pra a gaveta ler os preços atuais (o /historico-fresco só traz a série).
+function cardPerecivel(g,modo,secao){
+  const i=FRESCOS.push({...g,modo:modo||"kg",secao})-1;
   const bandeja=modo==="bandeja";
   const rk=g.precos||[], best=rk[0];
   const uG=uniRot(g.rotulo,g.unidade);
   const naLista=g.chave&&CESTA_EANS.has("f:"+g.chave);
-  const add=`<button class="btn-add ${naLista?"in":""}" type="button" aria-pressed="${naLista}" aria-label="${naLista?`Tirar ${esc(g.nome)} da lista`:`Adicionar ${esc(g.nome)} à lista`}" title="${naLista?"Tirar da lista":"Adicionar à lista"}" data-chave="${esc(g.chave)}" data-nome="${esc(g.nome)}" onclick="addFrescoBtn(this)">${naLista?"✓":"+"}</button>`;
+  const add=`<button class="btn-add ${naLista?"in":""}" type="button" aria-pressed="${naLista}" aria-label="${naLista?`Tirar ${esc(g.nome)} da lista`:`Adicionar ${esc(g.nome)} à lista`}" title="${naLista?"Tirar da lista":"Adicionar à lista"}" data-chave="${esc(g.chave)}" data-nome="${esc(g.nome)}" onclick="alternarLista(this)">${naLista?"✓":"+"}</button>`;
   const precoMain=bandeja?brl(g.menor_pacote):`${brl(g.menor_preco)}${uG}`;
   const meta=bandeja?"bandeja · pacote":(g.unidade?`vendido por ${esc(g.unidade)}`:"por peso");
   const price=`<div class="prod-price">
@@ -2275,7 +2228,7 @@ function cardPerecivel(g,ord,modo){
       <div class="prod-n">${rk.length} mercado${rk.length!==1?"s":""} comparado${rk.length!==1?"s":""}${bandeja?` · ${brl(g.menor_preco)}${uG}`:""}</div>
     </div>`;
   const compare=rk.length
-    ? `<button class="btn-compare" type="button" aria-label="Comparar preços e histórico de ${esc(g.nome)}" onclick="abrirFresco('${jsesc(g.chave)}','${jsesc(g.nome)}')"><span class="cmp-tx">Comparar<span class="cmp-mais"> preços</span></span>${ic("chevron")}</button>`
+    ? `<button class="btn-compare" type="button" aria-label="Comparar preços e histórico de ${esc(g.nome)}" onclick="abrirFresco(${i})"><span class="cmp-tx">Comparar<span class="cmp-mais"> preços</span></span>${ic("chevron")}</button>`
     : `<span class="prod-n" style="align-self:center">sem preço recente</span>`;
   return `<article class="prod${rk.length?" clicavel":""}"${rk.length?` onclick="cardAbre(event,this)"`:""}>
     <div class="prod-top">${thumb(g.imagem_url,g.nome)}
@@ -2294,106 +2247,97 @@ function cardOferta(o){
     <div class="per-right">${de}<div class="per-preco num">${brl(o.preco)}${uni}</div></div>
   </div>`;
 }
-async function loadOfertas(){ catAtiva="fresco:ofertas"; marcarNav(); $("#q").value=""; $("#btnCesta").setAttribute("aria-pressed","false");
-  saida.innerHTML=esqueleto(6); ctx.textContent="";
-  try{ const d=await fetchAuth(`${API}/ofertas`).then(r=>r.json()); confereServidor(d);
-    const its=d.itens||[];
-    ctx.textContent=`${its.length} item(ns) em desconto no site`;
-    if(!its.length){ saida.innerHTML=`<p class="state"><span class="big">${ic("cat_oferta")}</span>Nenhuma oferta coletada ainda. O app puxa os descontos do site a cada coleta.</p>`; return; }
-    saida.innerHTML=`<div class="sec-title">${ic("cat_oferta")} Ofertas do site <span class="muted">do maior desconto ao menor</span></div>
-      ${its.map(cardOferta).join("")}`;
-  }catch(e){ saida.innerHTML=`<p class="state">Erro ao carregar ofertas.</p>`; } }
+async function loadOfertas(){
+  const t=abreTela("ofertas",[],esqueleto(6));
+  try{ const d=await pega(`${API}/ofertas`), its=d.itens||[]; if(t!==PEDIDO) return; confereServidor(d);
+    mostra(t, its.length?`<div class="sec-title">${ic("cat_oferta")} Ofertas do site <span class="muted">comida, bebida e limpeza primeiro</span></div>
+      ${its.map(cardOferta).join("")}`:`<p class="state"><span class="big">${ic("cat_oferta")}</span>Nenhuma oferta coletada ainda. O app puxa os descontos do site a cada coleta.</p>`,
+      `${its.length} item(ns) em desconto no site`);
+  }catch(e){ telaErro(t); } }
 
 /* ---------- Clube / Fidelidade: ofertas que exigem o programa do mercado ---------- */
 let CLUBE_STATE={mercados:[],itens:[],sel:null};
-async function loadClube(){ catAtiva="fresco:clube"; marcarNav(); $("#q").value=""; $("#btnCesta").setAttribute("aria-pressed","false");
-  saida.innerHTML=esqueleto(6); ctx.textContent="";
-  try{ const d=await fetchAuth(`${API}/clube`).then(r=>r.json()); confereServidor(d);
-    const mkts=d.mercados||[];
+async function loadClube(){
+  const t=abreTela("clube",[],esqueleto(6));
+  try{ const d=await pega(`${API}/clube`), mkts=d.mercados||[]; if(t!==PEDIDO) return; confereServidor(d);
     CLUBE_STATE={mercados:mkts, itens:d.itens||[], sel:mkts[0]?mkts[0].mercado_slug:null, bloqueado:!!d.bloqueado, n:d.n||0};
     renderClube();
-  }catch(e){ saida.innerHTML=`<p class="state">Erro ao carregar o clube.</p>`; } }
+  }catch(e){ telaErro(t); } }
 function setClubeMercado(slug){ CLUBE_STATE.sel=slug; renderClube(); }
 function renderClube(){
   const {mercados,itens,sel}=CLUBE_STATE;
-  if(!mercados.length){ ctx.textContent="";
-    saida.innerHTML=`<p class="state"><span class="big">${ic("crown")}</span>Nenhuma oferta de clube coletada ainda.<br>São os preços que exigem cartão/programa do mercado (ex.: Viva, Fidelidade).</p>`; return; }
+  if(!mercados.length){
+    mostra(PEDIDO,`<p class="state"><span class="big">${ic("crown")}</span>Nenhuma oferta de clube coletada ainda.<br>São os preços que exigem cartão/programa do mercado (ex.: Viva, Fidelidade).</p>`,""); return; }
   if(CLUBE_STATE.bloqueado){   // sem PouPou+: só quem tem programa e quantas ofertas (o preço de clube costuma ser o menor)
-    ctx.textContent=`${CLUBE_STATE.n} oferta(s) de clube hoje`;
     const chipsT=mercados.map(m=>`<button type="button" class="clube-chip" onclick="abrirCadeado(event,this)">${badgeMini(m)}<span class="cm">${esc(m.mercado)}</span><span class="cp">🪪 ${esc(m.programa)}</span><span class="cn">${m.n}</span></button>`).join("");
-    saida.innerHTML=`<div class="sec-title">${ic("crown")} Ofertas de clube <span class="muted">preços que exigem o programa do mercado</span></div>
+    mostra(PEDIDO,`<div class="sec-title">${ic("crown")} Ofertas de clube <span class="muted">preços que exigem o programa do mercado</span></div>
       <p class="per-nota">São os preços só pra membros (ex.: Viva, Fidelidade) — muitas vezes o menor preço do produto.</p>
       <div class="clube-mkts">${chipsT}</div>
-      ${bloqueado("", `Veja as ${CLUBE_STATE.n} ofertas de clube`, "O PouPou+ mostra cada oferta de clube com o preço e o mercado, pra você aproveitar o cartão que já tem.")}`;
+      ${bloqueado("", `Veja as ${CLUBE_STATE.n} ofertas de clube`, "O PouPou+ mostra cada oferta de clube com o preço e o mercado, pra você aproveitar o cartão que já tem.")}`,
+      `${CLUBE_STATE.n} oferta(s) de clube hoje`);
     return; }
   const chips=mercados.map(m=>`<button type="button" class="clube-chip ${sel===m.mercado_slug?"on":""}" onclick="setClubeMercado('${m.mercado_slug}')">
       ${badgeMini(m)}<span class="cm">${esc(m.mercado)}</span><span class="cp">🪪 ${esc(m.programa)}</span><span class="cn">${m.n}</span></button>`).join("");
   const cur=mercados.find(m=>m.mercado_slug===sel);
   const its=itens.filter(o=>o.mercado_slug===sel);
-  ctx.textContent=`${its.length} oferta(s) de clube no ${cur?cur.mercado:""}`;
-  saida.innerHTML=`<div class="sec-title">${ic("crown")} Ofertas de clube <span class="muted">preços que exigem o programa do mercado</span></div>
+  mostra(PEDIDO,`<div class="sec-title">${ic("crown")} Ofertas de clube <span class="muted">preços que exigem o programa do mercado</span></div>
     <p class="per-nota">Toque no mercado cujo <b>cartão/clube você tem</b> — mostramos os itens em promoção só pra membros. Quem não tem o cartão paga o preço normal.</p>
     <div class="clube-mkts">${chips}</div>
     ${cur?`<div class="clube-prog">Ofertas <b>${esc(cur.programa)}</b> do <b>${esc(cur.mercado)}</b></div>`:""}
-    <div class="per-list">${its.map(cardOferta).join("")}</div>`;
+    <div class="per-list">${its.map(cardOferta).join("")}</div>`,
+    `${its.length} oferta(s) de clube no ${cur?cur.mercado:""}`);
 }
 /* ---------- Cesta Básica: os itens do dia a dia, prontos pra montar a feira ---------- */
 let BASICA_ITENS=[];
-async function loadCestaBasica(){ catAtiva="fresco:basica"; marcarNav(); $("#q").value=""; $("#btnCesta").setAttribute("aria-pressed","false");
-  saida.innerHTML=`<p class="state">Montando a cesta básica…</p>`; ctx.textContent="";
-  try{ const d=await fetchAuth(`${API}/cesta-basica`).then(r=>r.json());
+async function loadCestaBasica(){
+  const t=abreTela("basica",[],esqueleto(6));
+  try{ const d=await pega(`${API}/cesta-basica`); if(t!==PEDIDO) return;
     BASICA_ITENS=d.itens||[];
-    ctx.textContent=`${BASICA_ITENS.length} itens essenciais`;
-    if(!BASICA_ITENS.length){ saida.innerHTML=`<p class="state"><span class="big">${ic("cart")}</span>Ainda montando a cesta básica.</p>`; return; }
-    saida.innerHTML=`<div class="sec-title">${ic("cart")} Cesta básica <span class="muted">o essencial do dia a dia, presente em quase todas as lojas</span></div>
+    mostra(t, BASICA_ITENS.length?`<div class="sec-title">${ic("cart")} Cesta básica <span class="muted">o essencial do dia a dia, presente em quase todas as lojas</span></div>
       <p class="per-nota">Uma feira pronta com o básico. Toque em <b>Adicionar tudo</b> pra montar sua lista num toque, ou item por item.</p>
       <button class="btn-primary" id="btnAddBasica" style="width:auto;padding:0 20px;margin:0 0 16px" onclick="addCestaBasica(this)">${ic("plus")} Adicionar tudo à minha feira</button>
-      <div class="grid">${BASICA_ITENS.map(cardProduto).join("")}</div>`;
-  }catch(e){ saida.innerHTML=`<p class="state">Erro ao carregar a cesta básica.</p>`; } }
+      <div class="grid">${BASICA_ITENS.map(cardProduto).join("")}</div>`:`<p class="state"><span class="big">${ic("cart")}</span>Ainda montando a cesta básica.</p>`,
+      `${BASICA_ITENS.length} itens essenciais`);
+  }catch(e){ telaErro(t); } }
 async function addCestaBasica(btn){
   if(!estaLogado()){ abrirCadastro(()=>addCestaBasica(btn)); return; }
-  if(!BASICA_ITENS.length) return;
-  btn.disabled=true; btn.textContent="Adicionando…";
-  for(const p of BASICA_ITENS){ if(await listaSet(p.ean,{quantidade:1,comprado:false})) CESTA_EANS.add(p.ean); }
-  atualizarBadge(); btn.textContent="✓ Cesta básica na sua feira";
+  btn=$("#btnAddBasica")||btn;   // a tela pode ter sido redesenhada depois do cadastro
+  if(!BASICA_ITENS.length || btn.disabled) return;
+  const txt=btn.innerHTML, eans=BASICA_ITENS.map(p=>p.ean); btn.disabled=true; btn.textContent="Adicionando…";
+  if(await listaAdd(eans.map(ean=>({ean})))){ entrouNaLista(eans); btn.textContent="✓ Cesta básica na sua feira"; }
+  else{ btn.disabled=false; btn.innerHTML=txt; toast(SEM_SALVAR); }
 }
-let FRESCOS_STATE={its:[],nome:"",slug:"",ord:"rel"};
 const FRESCOS_ORD=[["rel","Mais relevante"],["asc","Menor preço"],["desc","Maior preço"]];
-function ordenarFrescos(its,ord){
-  const a=its.slice();
-  if(ord==="asc") a.sort((x,y)=>x.menor_preco-y.menor_preco);
-  else if(ord==="desc") a.sort((x,y)=>y.menor_preco-x.menor_preco);
-  else a.sort((x,y)=>(y.n_mercados-x.n_mercados)||(x.nome||"").localeCompare(y.nome||"")); // relevância = mais lojas comparadas
-  return a;
-}
-function setOrdFrescos(o){ FRESCOS_STATE.ord=o; renderFrescosCards(); }
-function renderFrescosCards(){
-  const {slug,nome,ord,modo}=FRESCOS_STATE;
-  const its=ordenarFrescos(FRESCOS_STATE.its,ord);
-  const bar=`<div class="sortbar"><span class="sortlbl">Ordenar por</span>${FRESCOS_ORD.map(([k,l])=>`<button type="button" class="sortbtn ${ord===k?"on":""}" onclick="setOrdFrescos('${k}')">${l}</button>`).join("")}</div>`;
-  const dica=modo==="bandeja"
-    ? `Bandejas e pacotes de carne com gramatura fixa — mostramos o <b>preço da bandeja</b> e, ao lado, quanto sai o kg pra comparar. Carne vendida a peso fica na aba <b>Carnes (por kg)</b>.`
-    : `Carne vendida <b>a peso</b> — comparamos pelo <b>preço por kg</b>, que é o que importa. Bandejas e pacotes por grama ficam na aba <b>Bandeja e variados</b>.`;
-  saida.innerHTML=`<div class="sec-title">${ic(FRESCO_ICON[slug]||"cat_outros")} ${esc(nome)} <span class="muted">${modo==="bandeja"?"preço da bandeja":"comparado por preço/kg"}</span></div>
-    <p class="per-nota">${dica}</p>
-    ${bar}
-    <div class="grid">${its.map(g=>cardPerecivel(g,ord,modo)).join("")}</div>`;
-}
-async function loadFrescos(slug,nome){ catAtiva=`fresco:${slug}`; marcarNav(); $("#q").value=""; $("#btnCesta").setAttribute("aria-pressed","false");
-  saida.innerHTML=esqueleto(6); ctx.textContent="";
-  try{ const d=await fetch(`${API}/frescos/${slug}`).then(r=>r.json());
-    const its=d.itens||[];
-    ctx.textContent=`${its.length} item(ns) em ${nome}`;
-    if(!its.length){ saida.innerHTML=`<p class="state"><span class="big">${ic(FRESCO_ICON[slug]||"cat_outros")}</span>Ainda não coletamos frescos dessa seção. O app puxa mais a cada dia.</p>`; return; }
-    FRESCOS_STATE={its,nome,slug,ord:"rel",modo:(d.categoria&&d.categoria.modo)||"kg"};
-    renderFrescosCards();
-  }catch(e){ saida.innerHTML=`<p class="state">Erro ao carregar.</p>`; } }
+function setOrdFrescos(b){ const {slug,nome}=b.parentElement.dataset; loadFrescos(slug,nome,b.dataset.o); }
+async function loadFrescos(slug,nome,ord){ ord=ord||"rel";
+  const t=abreTela("frescos",[slug,nome,ord],esqueleto(6)), url=`${API}/frescos/${encodeURIComponent(slug)}?ordem=${ord}&`;
+  try{ const d=await pega(`${url}limite=60`,fetch), its=d.itens||[], modo=(d.categoria&&d.categoria.modo)||"kg";
+    if(!its.length){ mostra(t,`<p class="state"><span class="big">${ic(FRESCO_ICON[slug]||"cat_outros")}</span>Ainda não coletamos frescos dessa seção. O app puxa mais a cada dia.</p>`,""); return; }
+    const dica=modo==="bandeja"
+      ? `Bandejas e pacotes de carne com gramatura fixa — mostramos o <b>preço da bandeja</b> e, ao lado, quanto sai o kg pra comparar. Carne vendida a peso fica na aba <b>Carnes (por kg)</b>.`
+      : `Carne vendida <b>a peso</b> — comparamos pelo <b>preço por kg</b>, que é o que importa. Bandejas e pacotes por grama ficam na aba <b>Bandeja e variados</b>.`;
+    mostra(t,`<div class="sec-title">${ic(FRESCO_ICON[slug]||"cat_outros")} ${esc(nome)} <span class="muted">${modo==="bandeja"?"preço da bandeja":"comparado por preço/kg"}</span></div>
+      ${slug==="carnes"||slug==="bandeja"?`<p class="per-nota">${dica}</p>`:""}
+      <div class="sortbar" data-slug="${esc(slug)}" data-nome="${esc(nome)}"><span class="sortlbl">Ordenar por</span>${FRESCOS_ORD.map(([k,l])=>`<button type="button" class="sortbtn ${ord===k?"on":""}" data-o="${k}" aria-pressed="${ord===k}" onclick="setOrdFrescos(this)">${l}</button>`).join("")}</div>
+      <div class="grid">${its.map(g=>cardPerecivel(g,modo,slug)).join("")}</div>${btnMais(url,its.length,its.length<d.total,modo,slug)}`,
+      `${milhar(d.total)} ${d.total===1?"item":"itens"} em ${nome}`);
+  }catch(e){ telaErro(t); } }
 
 /* ---------- cesta / feira do usuário (persistida no Supabase, com RLS por dono) ---------- */
 let CESTA_EANS=new Set();
 async function tokenAtual(){ if(!sb||!SESSAO) return null; try{ const {data}=await sb.auth.getSession(); return data.session?data.session.access_token:null; }catch(e){ return null; } }
 // fetch com o token do usuário no header (o /cesta lê a feira dele + aplica a trava no servidor)
 async function fetchAuth(url,opts){ opts=opts||{}; const t=await tokenAtual(); opts.headers=Object.assign({},opts.headers||{},t?{Authorization:"Bearer "+t}:{}); return fetch(url,opts); }
+// lê do servidor; resposta de erro não pode virar tela vazia ("nenhuma oferta"): vai pro aviso com "Tentar de novo"
+async function pega(url,como){ const r=await (como||fetchAuth)(url); if(!r.ok) throw new Error(r.status); return r.json(); }
+const SEM_SALVAR="Não consegui salvar. Confira a internet e tente de novo.";
+// põe itens na lista de uma vez. Quem já está nela fica como está (quantidade e "já peguei" não voltam ao começo)
+async function listaAdd(itens){
+  if(!sb||!SESSAO) return false;
+  const {error}=await sb.from("lista").upsert(itens.map(i=>({user_id:SESSAO.user.id,quantidade:1,comprado:false,...i})),{onConflict:"user_id,ean",ignoreDuplicates:true});
+  if(error) console.warn("lista add:",error.message);
+  return !error;
+}
 // upsert/delete de um item da feira, direto no Supabase (RLS garante que é só a do dono)
 async function listaSet(ean,campos){
   if(!sb||!SESSAO) return false;
@@ -2411,75 +2355,82 @@ function _estadoBtnAdd(btn,dentro){ if(!btn) return;
   btn.textContent=dentro?"✓":"+"; btn.classList.toggle("in",dentro); btn.setAttribute("aria-pressed",String(dentro));
   const nome=btn.dataset.nome||""; btn.setAttribute("aria-label",dentro?`Tirar ${nome} da lista`:`Adicionar ${nome} à lista`);
   btn.title=dentro?"Tirar da lista":"Adicionar à lista"; }
+// deixa os botões da tela e da gaveta iguais à lista de agora
+function acertaBotoes(){
+  saida.querySelectorAll(".btn-add").forEach(b=>{ const d=CESTA_EANS.has(b.dataset.ean||"f:"+b.dataset.chave); if(d!==b.classList.contains("in")) _estadoBtnAdd(b,d); });
+  const g=$("#drAdd"); if(g) g.textContent=CESTA_EANS.has(DRAWER.ean||"f:"+(DRAWER.fresco||{}).chave)?"✓ já está na lista":"Adicionar à lista"; }
+function entrouNaLista(eans){ eans.forEach(e=>CESTA_EANS.add(e)); acertaBotoes(); atualizarBadge(); }
 // botão da gaveta ("Adicionar à lista" / "✓ já está na lista"): só adiciona
-async function addCesta(ean,btn){
-  if(!estaLogado()){ abrirCadastro(()=>addCesta(ean,btn)); return; }   // feira exige conta (força cadastro)
-  const ok=CESTA_EANS.has(ean) || await listaSet(ean,{quantidade:1,comprado:false});   // já está: não zera a quantidade
-  if(ok){ CESTA_EANS.add(ean);
-    if(btn){ if(btn.classList.contains("btn-add")) _estadoBtnAdd(btn,true); else btn.textContent="✓ já está na lista"; }
-    document.querySelectorAll(`.btn-add[data-ean="${ean}"]`).forEach(b=>_estadoBtnAdd(b,true));   // card lá atrás
-    atualizarBadge(); }
-  else if(btn){ btn.textContent="!"; }
+async function addCesta(ean){
+  if(!estaLogado()){ abrirCadastro(()=>addCesta(ean)); return; }   // feira exige conta (força cadastro)
+  if(await listaAdd([{ean}])) entrouNaLista([ean]); else toast(SEM_SALVAR);
 }
-// "+"/"✓" do card: toca uma vez, entra na lista; toca no ✓ de novo, sai. Vale o que a pessoa
-// está VENDO no botão (não uma lista guardada que pode estar velha).
-async function alternarCesta(ean,btn){
-  if(!estaLogado()){ abrirCadastro(()=>alternarCesta(ean,btn)); return; }   // feira exige conta (força cadastro)
-  if(btn&&btn.dataset.ocupado) return;   // toque duplo
-  if(btn) btn.dataset.ocupado="1";
-  try{
-    if(btn?btn.classList.contains("in"):CESTA_EANS.has(ean)){
-      if(await listaDel(ean)){ CESTA_EANS.delete(ean); _estadoBtnAdd(btn,false); atualizarBadge(); toast("Tirei da sua lista"); }
-      else toast("Não consegui tirar da lista. Tente de novo.");
-      return; }
-    if(await listaSet(ean,{quantidade:1,comprado:false})){ CESTA_EANS.add(ean); _estadoBtnAdd(btn,true); atualizarBadge(); }
-    else if(btn){ btn.textContent="!"; }
-  }finally{ if(btn) delete btn.dataset.ocupado; }
+// "+"/"✓" do card, de produto ou de fresco: um toque põe na lista, outro tira. Vale o que a pessoa está VENDO no botão
+// (não uma lista guardada que pode estar velha).
+async function alternarLista(btn){
+  if(!estaLogado()){ abrirCadastro(()=>alternarLista(btn)); return; }   // feira exige conta (força cadastro)
+  if(btn.dataset.ocupado) return;   // toque duplo
+  btn.dataset.ocupado="1";
+  const {ean,chave,nome}=btn.dataset, k=ean||"f:"+chave, tira=btn.classList.contains("in");
+  const ok=tira?await listaDel(k):await listaAdd([ean?{ean}:{ean:k,nome}]);
+  delete btn.dataset.ocupado;
+  if(!ok){ toast(SEM_SALVAR); return; }
+  if(!tira){ _estadoBtnAdd(btn,true); entrouNaLista([k]); return; }
+  CESTA_EANS.delete(k); _estadoBtnAdd(btn,false); acertaBotoes(); atualizarBadge(); toast("Tirei da sua lista");
 }
-async function setQtd(ean,q){ q=parseInt(q,10); if(!q||q<1) q=1; if(q>999) q=999; await listaSet(ean,{quantidade:q}); loadCesta(); }
-async function setAlvo(ean,val){ const v=val===""?null:parseFloat(val); await listaSet(ean,{preco_alvo:(v==null||isNaN(v))?null:v}); loadCesta(); }
-async function removerCesta(ean,el){
-  await listaDel(ean); CESTA_EANS.delete(ean); atualizarBadge();
-  // remove a linha NA HORA (sem re-renderizar tudo) -> não pula pro topo, mantém o scroll
-  const li=el?el.closest(".li"):document.querySelector(`.li[data-ean="${(window.CSS&&CSS.escape)?CSS.escape(ean):ean}"]`);
-  if(li) li.remove();
-  const restantes=document.querySelectorAll(".li").length;
-  if(!restantes){ loadCesta(); return; }   // esvaziou -> mostra o estado vazio
-  const done=document.querySelectorAll(".li.done").length;
-  const pt=document.querySelector(".li-progress .txt"); if(pt) pt.textContent=`${done} de ${restantes} no carrinho`;
-  const pb=document.querySelector(".li-progress .bar span"); if(pb) pb.style.width=(restantes?Math.round(done/restantes*100):0)+"%";
+
+/* ---- botões de cada item da Minha lista: mudam na hora e, se não gravou, voltam como estavam e avisam ---- */
+const _qtdT=new Map();   // quantidade: grava meio segundo depois do último toque no + ou no −
+function mudaQtd(el,passo){
+  const li=el.closest(".li"), inp=li.querySelector(".qin");
+  inp.value=Math.min(999,Math.max(1,(parseInt(inp.value,10)||1)+(passo||0)));
+  clearTimeout(_qtdT.get(li)); _qtdT.set(li,setTimeout(()=>gravaQtd(li),500));
+}
+async function gravaQtd(li){
+  clearTimeout(_qtdT.get(li)); _qtdT.delete(li);
+  const inp=li.querySelector(".qin"), q=inp.value; if(q===inp.defaultValue) return;
+  if(await listaSet(li.dataset.ean,{quantidade:+q})){ inp.defaultValue=q; refazContas(); return; }
+  if(inp.value===q) inp.value=inp.defaultValue;
+  toast(SEM_SALVAR);
+}
+addEventListener("visibilitychange",()=>{ if(document.visibilityState==="hidden") [..._qtdT.keys()].forEach(gravaQtd); });   // saiu do app logo depois do toque
+async function setAlvo(el){
+  const li=el.closest(".li"), v=parseFloat(li.querySelector(".alvo-in").value);
+  if(await listaSet(li.dataset.ean,{preco_alvo:v>0?v:null, alertado_em:null})){ refazContas(li.dataset.ean); if(v>0) talvezPedirPush(); } else toast(SEM_SALVAR);
+}
+function progressoLista(){
+  const n=document.querySelectorAll(".li").length, feitos=document.querySelectorAll(".li.done").length;
+  const pt=$(".li-progress .txt"), pb=$(".li-progress .bar span"), q=$("#lcN");
+  if(pt) pt.textContent=`${feitos} de ${n} no carrinho`;
+  if(pb) pb.style.width=(n?Math.round(feitos/n*100):0)+"%";
+  if(q) q.textContent=`${n} ${n===1?"produto":"produtos"}`;
+}
+async function toggleComprado(chk){
+  const li=chk.closest(".li"), val=chk.checked;
+  li.classList.toggle("done",val); progressoLista();
+  if(await listaSet(li.dataset.ean,{comprado:val})) return;
+  if(chk.checked===val){ chk.checked=!val; li.classList.toggle("done",!val); progressoLista(); }
+  toast(SEM_SALVAR);
+}
+async function removerCesta(el){
+  const li=el.closest(".li"), ean=li.dataset.ean; if(li.dataset.ocupado) return;
+  li.dataset.ocupado="1"; li.style.opacity=".45";
+  if(!await listaDel(ean)){ delete li.dataset.ocupado; li.style.opacity=""; toast("Não consegui apagar. Confira a internet e tente de novo."); return; }
+  CESTA_EANS.delete(ean); atualizarBadge();
+  if(!li.isConnected) return;   // a pessoa já saiu da lista
+  li.remove();   // só a linha: a tela não pula
+  if($(".li")){ progressoLista(); refazContas(); } else loadCesta();
 }
 async function esvaziarLista(){
   if(!SESSAO) return;
   if(!confirm("Esvaziar toda a sua lista? Isso remove todos os itens.")) return;
-  try{ await sb.from("lista").delete().eq("user_id",SESSAO.user.id); }catch(e){}
-  CESTA_EANS=new Set(); atualizarBadge(); loadCesta();
-}
-// "+"/"✓" do card de fresco: mesmo vai-e-volta do card de produto
-async function addFrescoBtn(btn){
-  if(!estaLogado()){ abrirCadastro(()=>addFrescoBtn(btn)); return; }
-  if(btn.dataset.ocupado) return;   // toque duplo
-  btn.dataset.ocupado="1";
-  const chave=btn.dataset.chave, nome=btn.dataset.nome, k="f:"+chave;
-  try{
-    if(btn.classList.contains("in")){
-      if(await listaDel(k)){ CESTA_EANS.delete(k); _estadoBtnAdd(btn,false); atualizarBadge(); toast("Tirei da sua lista"); }
-      else toast("Não consegui tirar da lista. Tente de novo.");
-      return; }
-    if(await listaSet(k,{nome,quantidade:1,comprado:false})){ CESTA_EANS.add(k); _estadoBtnAdd(btn,true); atualizarBadge(); }
-    else btn.textContent="!";
-  }finally{ delete btn.dataset.ocupado; }
+  const {error}=await sb.from("lista").delete().eq("user_id",SESSAO.user.id);
+  if(error){ toast("Não consegui esvaziar. Confira a internet e tente de novo."); return; }
+  CESTA_EANS=new Set(); atualizarBadge(); if(AQUI.r.k==="lista") loadCesta();
 }
 function toggleAlerta(btn){ const ed=btn.nextElementSibling, open=ed.hasAttribute("hidden");
   ed.toggleAttribute("hidden",!open); btn.setAttribute("aria-expanded",String(open));
   if(open){ const inp=ed.querySelector("input"); if(inp){ inp.focus(); inp.select?.(); } } }
-async function toggleComprado(ean,val,el){
-  const li=el.closest(".li"); if(li) li.classList.toggle("done",val);
-  const done=document.querySelectorAll(".li.done").length, total=document.querySelectorAll(".li").length;
-  const pt=document.querySelector(".li-progress .txt"); if(pt) pt.textContent=`${done} de ${total} no carrinho`;
-  const pb=document.querySelector(".li-progress .bar span"); if(pb) pb.style.width=(total?Math.round(done/total*100):0)+"%";
-  await listaSet(ean,{comprado:!!val});
-}
 
 /* explica, item a item, de onde vem cada real economizado */
 function ecoDetalhe(d){
@@ -2622,7 +2573,7 @@ function cardItemCesta(it){
   const alertaOn=it.disparado;
   const tagFresco=it.tipo==="fresco"?`<span class="li-tag">fresco · por peso</span>`:"";
   return `<div class="li ${it.comprado?"done":""}" data-ean="${esc(it.ean)}">
-    <input class="chk" type="checkbox" ${it.comprado?"checked":""} aria-label="Marcar ${esc(it.nome)} como já comprado" onchange="toggleComprado('${it.ean}',this.checked,this)">
+    <input class="chk" type="checkbox" ${it.comprado?"checked":""} aria-label="Marcar ${esc(it.nome)} como já comprado" onchange="toggleComprado(this)">
     ${thumb(it.imagem_url,it.nome,it.ean)}
     <div class="li-body">
       <div class="li-nome">${esc(it.nome)} ${tagFresco}</div>
@@ -2631,19 +2582,19 @@ function cardItemCesta(it){
         <button class="li-alert-btn ${alertaOn?"on":""}" type="button" aria-expanded="false" onclick="toggleAlerta(this)">${ic("bell")} ${it.preco_alvo!=null?`${alertaOn?"no alvo! ":""}alertar abaixo de <b class="num">${brl(it.preco_alvo)}</b>`:"criar alerta de preço"}</button>
         <div class="li-alert-edit" hidden>
           <span>avisar quando ficar abaixo de:</span>
-          <input class="alvo-in num" type="number" step="0.01" min="0" value="${it.preco_alvo??""}" aria-label="Preço-alvo de ${esc(it.nome)}">
-          <button class="btn-sm" type="button" onclick="setAlvo('${it.ean}',this.previousElementSibling.value)">Salvar</button>
+          <input class="alvo-in num" type="number" step="0.01" min="0" value="${it.preco_alvo??""}" aria-label="Preço-alvo de ${esc(it.nome)}" onkeydown="if(event.key==='Enter') setAlvo(this)">
+          <button class="btn-sm" type="button" onclick="setAlvo(this)">Salvar</button>
         </div>
       </div>
     </div>
     <div class="li-act">
       <div class="stepper" role="group" aria-label="Quantidade de ${esc(it.nome)}">
-        <button type="button" aria-label="Diminuir 1" onclick="setQtd('${it.ean}',${it.quantidade-1})">${ic("minus")}</button>
+        <button type="button" aria-label="Diminuir 1" onclick="mudaQtd(this,-1)">${ic("minus")}</button>
         <input class="qin num" type="number" inputmode="numeric" min="1" max="999" step="1" value="${it.quantidade}"
-          aria-label="Quantidade de ${esc(it.nome)}" onchange="setQtd('${it.ean}',this.value)" onkeydown="if(event.key==='Enter'){setQtd('${it.ean}',this.value)}">
-        <button type="button" aria-label="Aumentar 1" onclick="setQtd('${it.ean}',${it.quantidade+1})">${ic("plus")}</button>
+          aria-label="Quantidade de ${esc(it.nome)}" onchange="mudaQtd(this)" onkeydown="if(event.key==='Enter') this.blur()">
+        <button type="button" aria-label="Aumentar 1" onclick="mudaQtd(this,1)">${ic("plus")}</button>
       </div>
-      <button class="li-rm" type="button" aria-label="Remover ${esc(it.nome)} da lista" onclick="removerCesta('${it.ean}',this)">${ic("trash")}</button>
+      <button class="li-rm" type="button" aria-label="Remover ${esc(it.nome)} da lista" onclick="removerCesta(this)">${ic("trash")}</button>
     </div>
   </div>`;
 }
@@ -2651,20 +2602,34 @@ function cardItemCesta(it){
 const LISTA_MODO_KEY="mb_lista_modo";
 function listaModo(){ return favMercados().length?lsGet(LISTA_MODO_KEY,"meus"):"todos"; }
 function setListaModo(m){ lsSet(LISTA_MODO_KEY,m); loadCesta(); }
+const urlCesta=()=>{ const favs=favMercados(); return `${API}/cesta${listaModo()==="meus"&&favs.length?`?mercados=${encodeURIComponent(favs.join(","))}`:""}`; };
+function usaCesta(d){ confereServidor(d); CESTA_EANS=new Set((d.itens||[]).map(i=>i.ean)); pintaBadge(d.n_itens||0); }
 async function loadCesta(){
-  catAtiva=null; marcarNav(); $("#q").value=""; $("#btnCesta").setAttribute("aria-pressed","true");
-  saida.innerHTML=`<p class="state">Montando sua lista…</p>`; ctx.textContent="";
+  const t=abreTela("lista",[],`<p class="state">Montando sua lista…</p>`);
   try{
-    const favs=favMercados(), modo=listaModo();
-    const qs=(modo==="meus"&&favs.length)?`?mercados=${encodeURIComponent(favs.join(","))}`:"";
-    const d=await fetchAuth(`${API}/cesta${qs}`).then(r=>r.json()); confereServidor(d);
-    CESTA_EANS=new Set((d.itens||[]).map(i=>i.ean));
-    if(!d.n_itens){ ctx.textContent="";
-      saida.innerHTML=estaLogado()
+    const d=await pega(urlCesta()); if(t!==PEDIDO) return; usaCesta(d);
+    if(!d.n_itens){
+      mostra(t, estaLogado()
         ? `<p class="state"><span class="big">${ic("cart")}</span>Sua feira está vazia.<br>Busque produtos e toque em <b>+</b> para montar sua lista.</p>`
-        : `<p class="state"><span class="big">${ic("user")}</span>Crie sua conta grátis pra montar sua feira e ver quanto dá pra economizar.<br><button class="btn-primary" style="margin-top:14px;width:auto;padding:0 20px" onclick="abrirCadastro(()=>loadCesta())">Criar conta grátis</button><br><button class="btn-ghost" type="button" style="margin-top:8px;width:auto;padding:0 18px" onclick="abrirLogin(()=>loadCesta(),'entrar')">Já tenho conta · Entrar</button></p>`;
+        : `<p class="state"><span class="big">${ic("user")}</span>Crie sua conta grátis pra montar sua feira e ver quanto dá pra economizar.<br><button class="btn-primary" style="margin-top:14px;width:auto;padding:0 20px" onclick="abrirCadastro(()=>loadCesta())">Criar conta grátis</button><br><button class="btn-ghost" type="button" style="margin-top:8px;width:auto;padding:0 18px" onclick="abrirLogin(()=>loadCesta(),'entrar')">Já tenho conta · Entrar</button></p>`, "");
       return; }
-    ctx.textContent="";
+    const p=partesCesta(d); mostra(t,`<div id="lcTopo">${p.topo}</div><div id="lcItens">${p.itens}</div>`,"");
+  }catch(e){ telaErro(t); }
+}
+// mudou quantidade, alerta ou tirou um item: refaz só as contas do topo (e o item, se vier o ean), sem tirar a pessoa do lugar
+let _contasN=0;
+async function refazContas(ean){
+  const n=++_contasN, t=PEDIDO; let d; try{ d=await pega(urlCesta()); }catch(e){ return; }   // sem internet: as contas ficam como estavam
+  const topo=$("#lcTopo"), itens=$("#lcItens"); if(n!==_contasN||t!==PEDIDO||!topo||!d.n_itens) return;
+  usaCesta(d);
+  const abertos=[...topo.querySelectorAll("details")].map(x=>x.open), y=itens.getBoundingClientRect().top;
+  topo.innerHTML=partesCesta(d).topo; topo.querySelectorAll("details").forEach((x,i)=>{ x.open=!!abertos[i]; });
+  window.scrollBy(0,itens.getBoundingClientRect().top-y);
+  const it=ean&&d.itens.find(i=>i.ean===ean), li=it&&[...itens.querySelectorAll(".li")].find(l=>l.dataset.ean===ean);
+  if(li){ li.outerHTML=cardItemCesta(it); const b=[...itens.querySelectorAll(".li")].find(l=>l.dataset.ean===ean).querySelector(".li-alert-btn"); b.focus({preventScroll:true}); }
+}
+function partesCesta(d){
+    const favs=favMercados(), modo=listaModo();
     const banner=d.n_alertas>0?`<div class="alerta-banner">${ic("bell")} ${d.n_alertas} item(ns) no preço-alvo ou abaixo</div>`:"";
     const eMerc=d.economia_mercados||0, eDias=d.economia_dias||0, heroVal=eMerc>0?eMerc:eDias;
     // % de economia = quanto o "comprar esperto" poupa vs. pagar o MAIS CARO de cada item (real).
@@ -2714,16 +2679,16 @@ async function loadCesta(){
     if(semMeus){ miolo=`<div class="lm-empty">Nenhum dos seus mercados cobre esta feira o suficiente pra comparar. Toque em <b>Todos os mercados</b> acima pra ver todas as lojas.</div>`; }
     const pctC=d.n_itens?Math.round((d.n_comprados||0)/d.n_itens*100):0;
     const prog=`<div class="li-progress"><span class="txt">${d.n_comprados||0} de ${d.n_itens} no carrinho</span><div class="bar"><span style="width:${pctC}%"></span></div></div>`;
-    const listaTitle=`<div class="sec-title lista-hd"><span>Minha lista <span class="muted">${d.n_itens} ${d.n_itens===1?"produto":"produtos"} · marque o que já pegou</span></span><button class="li-esvaziar" type="button" onclick="esvaziarLista()">${ic("trash")} Esvaziar</button></div>`;
-    saida.innerHTML=trialBanner+banner+modoToggle+ecoBox+miolo+listaTitle+prog+d.itens.map(cardItemCesta).join("");
-  }catch(e){ saida.innerHTML=`<p class="state">Erro ao carregar a lista.</p>`; }
+    const listaTitle=`<div class="sec-title lista-hd"><span>Minha lista <span class="muted"><span id="lcN">${d.n_itens} ${d.n_itens===1?"produto":"produtos"}</span> · marque o que já pegou</span></span><button class="li-esvaziar" type="button" onclick="esvaziarLista()">${ic("trash")} Esvaziar</button></div>`;
+    return {topo:trialBanner+banner+modoToggle+ecoBox+miolo, itens:listaTitle+prog+d.itens.map(cardItemCesta).join("")};
 }
 
+function pintaBadge(n,alertas){ $("#cestaN").textContent=n; $("#cfN").textContent=n; $("#cestaFixa").hidden=!n; if(alertas!=null) $("#cestaAlert").hidden=!alertas; }
+let _badgeN=0;   // só a última resposta vale (vários "+" seguidos)
 async function atualizarBadge(){
-  try{ const d=await fetchAuth(`${API}/cesta`).then(r=>r.json());
-    $("#cestaN").textContent=d.n_itens; $("#cestaAlert").hidden=(d.n_alertas||0)===0;
-    $("#cfN").textContent=d.n_itens; $("#cestaFixa").hidden=(d.n_itens||0)===0;
-    CESTA_EANS=new Set((d.itens||[]).map(i=>i.ean));
+  const n=++_badgeN;
+  try{ const d=estaLogado()?await pega(`${API}/cesta/resumo`):{itens:[],alertas:0}; if(n!==_badgeN) return;
+    CESTA_EANS=new Set(d.itens); pintaBadge(d.itens.length,d.alertas); acertaBotoes();
   }catch(e){}
 }
 
@@ -2760,6 +2725,8 @@ const dataAte=iso=>{ const d=new Date(iso); return d.getFullYear()===new Date().
 // ---- Supabase (cadastro real). URL + anon são PÚBLICOS; a service_role NUNCA vem pro front. ----
 const SUPABASE_URL="https://ijtnozcomqzxfaidurso.supabase.co";
 const SUPABASE_ANON="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImlqdG5vemNvbXF6eGZhaWR1cnNvIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODY2NzY2MTAsImV4cCI6MjEwMjI1MjYxMH0.9Hl9d2fK0yiD7WAaMZZfRuqAJeJ5F8skGIpWNkpfl9o";
+// voltou do link "senha nova" que chega por e-mail (lido antes: o Supabase limpa o endereço)
+const SENHA_NOVA=/type=recovery/.test(location.hash), LINK_VENCIDO=/error_code=otp_expired/.test(location.hash);
 const sb=(window.supabase&&SUPABASE_URL)?window.supabase.createClient(SUPABASE_URL,SUPABASE_ANON,{auth:{persistSession:true,autoRefreshToken:true}}):null;
 
 // Sessão + perfil ficam em cache na memória (os renders são síncronos); hidratados no login/init.
@@ -2813,7 +2780,9 @@ function assinanteAtivo(){
   return new Date(PERFIL.plano_expira_em).getTime() + folga > Date.now();
 }
 function acessoPremium(){ return assinanteAtivo() || trialAtivo(); }
-function trialJaUsado(){ return !!PERFIL.trial_usado; }
+// este aparelho já usou o teste grátis (o servidor marca ao ligar o teste; carregarPerfil marca o de quem usou antes)
+function aparelhoTestou(){ return /(^|; )pp_teste=1/.test(document.cookie); }
+function trialJaUsado(){ return !!PERFIL.trial_usado || aparelhoTestou(); }
 function atualizarContaUI(){ const b=$("#btnConta"); if(b) b.classList.toggle("pro",acessoPremium()); atualizarHeroCTA(); avisoVence(); }
 // aviso "seu PouPou+ acaba em N dias": some no toque e volta no dia seguinte (como a faixa do Natal). Só pra quem
 // NÃO renova sozinho (Pix, pagamento único); fica de fora o cartão ativo e quem cancelou o cartão por vontade própria.
@@ -2840,10 +2809,11 @@ function atualizarHeroCTA(){
   document.documentElement.removeAttribute("data-conta");
   box.hidden=estaLogado();
   if(box.hidden) return;
-  $("#heroCtaBtn").textContent=`Testar grátis por ${trialDiasOferta()} dias`;
-  $("#heroCtaFine").textContent=`Sem cartão · Depois ${PRECO_MENSAL}/mês · Cancele quando quiser`;
+  const testou=trialJaUsado();
+  $("#heroCtaBtn").textContent=testou?"Entrar na minha conta":`Testar grátis por ${trialDiasOferta()} dias`;
+  $("#heroCtaFine").textContent=testou?`PouPou+ por ${PRECO_MENSAL}/mês · Cancele quando quiser`:`Sem cartão · Depois ${PRECO_MENSAL}/mês · Cancele quando quiser`;
 }
-function heroCtaClique(){ window.__heroPend=0; if(estaLogado()) desbloquear(); else abrirCadastro(()=>{ if(!acessoPremium()) desbloquear(); }); }
+function heroCtaClique(){ window.__heroPend=0; if(estaLogado()) desbloquear(); else if(trialJaUsado()) abrirLogin(); else abrirCadastro(()=>{ if(!acessoPremium()) desbloquear(); }); }
 
 // Perfil (plano/trial) na conta do Supabase. O cache atualiza na hora; o banco em seguida.
 // PERFIL_OK: o banco confirmou o plano. Falha de rede ou login se renovando NÃO pode virar "grátis": tenta de
@@ -2854,23 +2824,23 @@ function perfilDeNovo(espera){ clearTimeout(_perfilT);
   _perfilT=setTimeout(async()=>{ if(!SESSAO) return; const antes=acessoPremium();
     await carregarPerfil(); atualizarContaUI(); if(acessoPremium() && !antes) reabrir(); }, espera); }
 async function carregarPerfil(){
-  if(!sb||!SESSAO){ PERFIL_OK=false; PERFIL={plano:"gratis",trial_ini:null,trial_usado:false,nome:null,is_admin:false,plano_expira_em:null,mp_preapproval_id:null,mp_status:null,trial_dias:null,indicado_por:null}; return; }
+  if(!sb||!SESSAO){ PERFIL_OK=false; PERFIL={plano:"gratis",trial_ini:null,trial_usado:false,nome:null,plano_expira_em:null,mp_preapproval_id:null,mp_status:null,trial_dias:null,indicado_por:null}; return; }
   const uid=SESSAO.user.id; let ok=false;
   for(const espera of [0,500,1500]){
     if(espera) await new Promise(r=>setTimeout(r,espera));
     if(!SESSAO || SESSAO.user.id!==uid) return;   // saiu ou trocou de conta no meio
-    try{ const {data,error}=await sb.from("profiles").select("plano,trial_ini,trial_usado,nome,is_admin,plano_expira_em,mp_preapproval_id,mp_status,trial_dias,indicado_por").eq("id",uid).maybeSingle();
+    try{ const {data,error}=await sb.from("profiles").select("plano,trial_ini,trial_usado,nome,plano_expira_em,mp_preapproval_id,mp_status,trial_dias,indicado_por").eq("id",uid).maybeSingle();
     if(error) continue;
-    if(data) PERFIL={plano:data.plano||"gratis", trial_ini:data.trial_ini, trial_usado:!!data.trial_usado, nome:data.nome, is_admin:!!data.is_admin, plano_expira_em:data.plano_expira_em, mp_preapproval_id:data.mp_preapproval_id, mp_status:data.mp_status, trial_dias:data.trial_dias, indicado_por:data.indicado_por};
+    if(data) PERFIL={plano:data.plano||"gratis", trial_ini:data.trial_ini, trial_usado:!!data.trial_usado, nome:data.nome, plano_expira_em:data.plano_expira_em, mp_preapproval_id:data.mp_preapproval_id, mp_status:data.mp_status, trial_dias:data.trial_dias, indicado_por:data.indicado_por};
+    if(PERFIL.trial_usado && !aparelhoTestou()) document.cookie="pp_teste=1;path=/;max-age=63072000;samesite=lax"+(location.protocol==="https:"?";secure":"");
     ok=true; break; }catch(e){}
   }
   PERFIL_OK=ok;
-  if(ok){ _perfilFalhas=0; lsSet("mb_perfil",JSON.stringify({uid,p:{...PERFIL,is_admin:false}})); }
+  if(ok){ _perfilFalhas=0; lsSet("mb_perfil",JSON.stringify({uid,p:PERFIL})); }
   else{ try{ const g=JSON.parse(lsGet("mb_perfil","null")); if(g&&g.uid===uid) PERFIL=g.p; }catch(e){}
     if(++_perfilFalhas<=5) perfilDeNovo(5000*2**_perfilFalhas); }   // 10 s, 20 s… e para (sem laço)
   await carregarFavoritos();   // hidrata "meus mercados" da conta (sync entre dispositivos)
 }
-function ehAdmin(){ return !!(PERFIL && PERFIL.is_admin); }
 // O PLANO É DO SERVIDOR: o cliente não escreve mais em profiles (a RLS bloqueia). O trial
 // começa por um endpoint autenticado; o assinante só muda pelo webhook do pagamento.
 async function iniciarTrial(){
@@ -2880,6 +2850,7 @@ async function iniciarTrial(){
       body:JSON.stringify(dadosMedicaoCheckout())}).then(x=>x.json());   // a escolha de cookies deste aparelho
     await carregarPerfil();        // re-hidrata do servidor (fonte da verdade)
     atualizarContaUI();
+    if(r&&r.msg) toast(r.msg);     // esse e-mail ou este aparelho já testou
     return !!(r&&r.ok);
   }catch(e){ return false; }
 }
@@ -2923,7 +2894,7 @@ async function desbloquear(btn){
   // renovado): relê antes de mandar a pessoa assinar de novo
   try{ await carregarPerfil(); atualizarContaUI(); }catch(e){}
   if(acessoPremium()){ reabrir(); return; }
-  if($("#drawerOv")) fecharProduto();   // senão a tela de assinatura abre escondida atrás da gaveta
+  if($("#drawerOv")) fecharProduto(null,true);   // senão a tela de assinatura abre escondida atrás da gaveta
   loadPerfil("assinar");
 }
 // todo cadeado (card, gaveta, lista, ofertas, clube) leva ao cadastro ou à assinatura
@@ -2931,17 +2902,11 @@ function abrirCadeado(ev,el){ if(ev) ev.stopPropagation(); desbloquear(el); }
 // troca a gaveta aberta pela versão nova SÓ depois que os dados chegam (sem sumir/piscar; se a
 // rede falhar, a gaveta antiga continua)
 async function recarregarGaveta(ean){
-  try{
-    const [prod,hist]=await Promise.all([
-      fetchAuth(`${API}/produto/${encodeURIComponent(ean)}`).then(r=>r.json()),
-      fetchAuth(`${API}/historico/${encodeURIComponent(ean)}`).then(r=>r.json())
-    ]);
-    if(!$("#drawerOv") || !DRAWER || DRAWER.ean!==ean) return;   // a pessoa fechou ou trocou de produto
-    const cheap=(prod.ranking||[])[0]?.mercado||null;
-    fecharProduto(null,true);
-    DRAWER={ean,hist,periodo:30,mercado:cheap,cheap,prod};
-    renderDrawer(prod);
-  }catch(e){ /* mantém a gaveta como está */ }
+  let d; try{ d=await dadosProduto(ean); }catch(e){ return; }   // sem internet: a gaveta fica como está
+  if(!$("#drawerOv") || DRAWER.ean!==ean) return;   // a pessoa fechou ou trocou de produto
+  const y=$(".drawer-scroll").scrollTop, per=DRAWER.periodo;
+  fecharProduto(null,true); montaGaveta(ean,d,per);
+  $("#drawerOv").classList.add("sem-anim"); $(".drawer-scroll").scrollTop=y;
 }
 // depois de criar a conta: liga o teste grátis na hora (o título do cadastro promete os dias)
 async function liberarTesteSeDisponivel(){
@@ -2957,15 +2922,8 @@ async function liberarTesteSeDisponivel(){
 /* re-renderiza a vista aberta (drawer/lista/listagem/perfil) já com os mercados liberados.
    Busca de novo no servidor: o que estava na tela veio SEM a loja (trava no servidor). */
 function reabrir(){
-  HIST_CACHE={};
-  if($("#drawerOv") && DRAWER && DRAWER.prod && DRAWER.ean) recarregarGaveta(DRAWER.ean);
-  if($("#btnCesta").getAttribute("aria-pressed")==="true"){ loadCesta(); return; }
-  if(document.querySelector(".pf2")){ loadPerfil(); return; }   // tela de conta: re-renderiza com o novo status
-  if(catAtiva==="fresco:basica"){ loadCestaBasica(); return; }
-  if(catAtiva==="fresco:ofertas"){ loadOfertas(); return; }
-  if(catAtiva==="fresco:clube"){ loadClube(); return; }
-  if(!catAtiva){ const q=($("#q").value||"").trim(); if(q.length>=2){ loadBusca(q); return; } }
-  if(catAtiva && catAtiva.indexOf("fresco")!==0){ const c=categorias.find(x=>x.slug===catAtiva); if(c) loadCategoria(c.slug,c.nome); }
+  if($("#drawerOv") && DRAWER.prod && DRAWER.ean) recarregarGaveta(DRAWER.ean);
+  if(AQUI && AQUI.r.k!=="frescos") abreRota(AQUI.r);   // frescos são iguais pra todo mundo
 }
 // Cobrança REAL: cria o pagamento no Mercado Pago e redireciona pro checkout (init_point).
 //   mensal + 'cartao' -> assinatura que renova sozinha; mensal + 'pix' -> 30 dias, não renova;
@@ -3007,7 +2965,7 @@ async function cancelarAssinatura(){
     const r=await fetchAuth(`${API}/assinatura/cancelar`,{method:"POST"});
     if(r.ok){ await carregarPerfil(); atualizarContaUI();
       toast(assinanteAtivo()&&exp?`Renovação cancelada — acesso mantido até ${dataAte(exp)}.`:"Assinatura no cartão cancelada.");
-      loadPerfil(); }
+      if(AQUI.r.k==="conta") loadPerfil(); }
     else{ const d=await r.json().catch(()=>({})); toast(d.detail||"Não foi possível cancelar"); }
   }catch(e){ toast("Erro ao cancelar"); }
 }
@@ -3039,13 +2997,16 @@ async function relerValidade(){ const antes=PERFIL.plano_expira_em;
     atualizarContaUI(); if(document.querySelector(".pf2")) loadPerfil(undefined,true); return; } }
 
 /* ------- login no clímax (modal; NÃO é a primeira tela) ------- */
-let _authCb=null, _authModo="entrar", _authVolta=null;
-// modo: "entrar" (padrão) ou "criar". Botões de CADASTRO usam abrirCadastro() -> já abre em "Criar conta".
-function abrirLogin(cb,modo){ _authCb=(typeof cb==="function")?cb:null; _authModo=(modo==="criar")?"criar":"entrar";
+let _authCb=null, _authModo="entrar", _authVolta=null, VOLTA_PARCEIROS=false;
+// modo: "entrar" (padrão), "criar", "esqueci", "nova" (senha) ou "apagar" (a conta). Botões de CADASTRO usam abrirCadastro().
+function abrirLogin(cb,modo){ _authCb=(typeof cb==="function")?cb:null; _authModo=modo||"entrar";
   _authVolta=document.activeElement; renderLogin(); $("#loginModal").classList.add("show");
+  if(!(history.state||{}).login) _porCima({login:1});
   const t=$("#authTit"); if(t) t.focus({preventScroll:true}); }
 function abrirCadastro(cb){ abrirLogin(cb,"criar"); }
-function fecharLogin(){ $("#loginModal").classList.remove("show"); _authCb=null;
+// como: "entrou" (deu certo: outra tela pode abrir já em seguida), "voltou" (foi o "voltar" do celular) ou nada (X, Esc)
+function fecharLogin(como){ $("#loginModal").classList.remove("show"); _authCb=null;
+  if((history.state||{}).login){ if(como==="entrou") _historico("replaceState",{...history.state,login:0,vazia:1}); else if(como!=="voltou"){ _ignorarPop=true; history.back(); } }
   if(_authVolta && document.contains(_authVolta)){ try{ _authVolta.focus({preventScroll:true}); }catch(e){} } _authVolta=null; }
 // troca de aba SEM apagar o que já foi digitado
 function authTab(m){ const em=$("#aEmail"), se=$("#aSenha"), ev=em?em.value:"", sv=se?se.value:"";
@@ -3056,28 +3017,88 @@ function loginGoogle(){ if(!sb){ return; } lsSet("mb_oauth_pending","1");
   lsSet("mb_pos_login", _authModo==="criar"?"teste":"");   // na volta do Google: liga o teste da conta nova
   sb.auth.signInWithOAuth({provider:"google", options:{redirectTo:location.origin}}); }
 addEventListener("keydown",e=>{ if(e.key==="Escape" && $("#loginModal").classList.contains("show")) fecharLogin(); });
+const BOTAO_GOOGLE=`<button type="button" class="auth-google" onclick="loginGoogle()"><svg viewBox="0 0 48 48" width="18" height="18" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3c-1.6 4.7-6.1 8-11.3 8-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.9 1.2 8 3.1l5.7-5.7C34.6 6.1 29.6 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.3-.4-3.5z"/><path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.9 1.2 8 3.1l5.7-5.7C34.6 6.1 29.6 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.5 0 10.5-2.1 14.3-5.5l-6.6-5.6C29.5 34.5 26.9 36 24 36c-5.2 0-9.6-3.3-11.3-7.9l-6.6 5.1C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.1-4 5.5l6.6 5.6C41.4 36.9 44 31 44 24c0-1.3-.1-2.3-.4-3.5z"/></svg> Continuar com Google</button>`;
 function renderLogin(){
   const criar=_authModo==="criar", inApp=navegadorInterno();
   $("#loginModal").setAttribute("aria-label", criar?"Criar conta no PouPou":"Entrar no PouPou");
-  const google=`<button type="button" class="auth-google" onclick="loginGoogle()"><svg viewBox="0 0 48 48" width="18" height="18" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3c-1.6 4.7-6.1 8-11.3 8-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.9 1.2 8 3.1l5.7-5.7C34.6 6.1 29.6 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.3-.4-3.5z"/><path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.9 1.2 8 3.1l5.7-5.7C34.6 6.1 29.6 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.5 0 10.5-2.1 14.3-5.5l-6.6-5.6C29.5 34.5 26.9 36 24 36c-5.2 0-9.6-3.3-11.3-7.9l-6.6 5.1C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.1-4 5.5l6.6 5.6C41.4 36.9 44 31 44 24c0-1.3-.1-2.3-.4-3.5z"/></svg> Continuar com Google</button>
-    <div class="auth-ou"><span>ou com e-mail</span></div>`;
+  if(!["entrar","criar"].includes(_authModo)) return renderSenhaOuApagar();
   $("#loginBox").innerHTML=`
     <button class="modal-x" type="button" onclick="fecharLogin()" aria-label="Fechar">✕</button>
     <div class="auth-brand"><h2>Pou<span class="p2">Pou</span></h2></div>
-    <p class="auth-tit" id="authTit" tabindex="-1">${criar?`Crie sua conta grátis — ${trialDiasOferta()} dias para testar, sem cartão`:"Entre pra ver onde comprar mais barato"}</p>
+    <p class="auth-tit" id="authTit" tabindex="-1">${!criar?"Entre pra ver onde comprar mais barato":trialJaUsado()?"Crie sua conta grátis":`Crie sua conta grátis — ${trialDiasOferta()} dias para testar, sem cartão`}</p>
     <div class="auth-tabs" role="tablist"><button type="button" role="tab" aria-selected="${!criar}" onclick="authTab('entrar')">Entrar</button><button type="button" role="tab" aria-selected="${criar}" onclick="authTab('criar')">Criar conta</button></div>
-    ${inApp?"":google}
+    ${inApp?"":BOTAO_GOOGLE+`<div class="auth-ou"><span>ou com e-mail</span></div>`}
     <form onsubmit="return authSubmit(event)">
       ${criar?`<div class="auth-field"><label for="aNome">Nome</label><input id="aNome" name="nome" type="text" autocomplete="name" placeholder="Como te chamamos…"></div>`:""}
       <div class="auth-field"><label for="aEmail">E-mail</label><input id="aEmail" type="email" autocomplete="email" placeholder="voce@email.com" required></div>
       <div class="auth-field"><label for="aSenha">Senha</label><input id="aSenha" type="password" autocomplete="${criar?"new-password":"current-password"}" placeholder="sua senha (mín. 6 caracteres)" required minlength="6"></div>
       <p class="auth-err" id="authErr" aria-live="polite"></p>
-      <button class="auth-btn" type="submit">${criar?`Criar conta e liberar ${trialDiasOferta()} dias`:"Entrar"}</button>
+      <button class="auth-btn" type="submit">${!criar?"Entrar":trialJaUsado()?"Criar conta":`Criar conta e liberar ${trialDiasOferta()} dias`}</button>
+      ${criar?"":`<button class="auth-link" type="button" onclick="authTab('esqueci')">Esqueci minha senha</button>`}
       ${criar?`<p class="auth-legal">Ao criar a conta, você aceita os <a href="/termos" target="_blank" rel="noopener">Termos de Uso</a> e confirma que leu a <a href="/privacidade" target="_blank" rel="noopener">Política de Privacidade</a>.</p>`:""}
     </form>
     ${inApp?`<p class="auth-inapp">Quer entrar com o Google? Abra o PouPou no navegador (menu ⋮ → <b>Abrir no navegador</b>). Aqui dentro, use seu e-mail.</p>`:""}
     <p class="auth-note">Não guardamos sua senha, e seu e-mail nunca é compartilhado.</p>`;
 }
+const EMAIL_POUPOU="poupouaplicativo@gmail.com";
+function renderSenhaOuApagar(){
+  const m=_authModo, exp=PERFIL.plano_expira_em?new Date(PERFIL.plano_expira_em):null, email=(usuario()||{}).email||"";
+  const tela={
+    esqueci:()=>["Esqueceu a senha?", `${navegadorInterno()?"":`${BOTAO_GOOGLE}<p class="auth-note" style="margin:-6px 0 12px">Se o seu e-mail é do Google, abre a mesma conta.</p><div class="auth-ou"><span>ou</span></div>`}
+      <form onsubmit="return pedirSenha(event)">
+        <div class="auth-field"><label for="aEmail">E-mail da sua conta</label><input id="aEmail" type="email" autocomplete="email" placeholder="voce@email.com" required></div>
+        <p class="auth-err" id="authErr" aria-live="polite"></p>
+        <button class="auth-btn" type="submit">Receber link para criar outra senha</button>
+      </form><button class="auth-link" type="button" onclick="authTab('entrar')">Voltar</button>`],
+    nova:()=>["Crie a sua senha nova", `<form onsubmit="return salvarSenha(event)">
+        <input type="email" autocomplete="username" value="${esc(email)}" hidden>
+        <div class="auth-field"><label for="aSenha">Senha nova</label><input id="aSenha" type="password" autocomplete="new-password" placeholder="mín. 6 caracteres" required minlength="6"></div>
+        <p class="auth-err" id="authErr" aria-live="polite"></p>
+        <button class="auth-btn" type="submit">Salvar senha</button></form>`],
+    apagar:()=>["Apagar a sua conta?", `<p class="auth-txt">Some tudo: conta, lista, favoritos e PouPou+. Não dá para desfazer.</p>
+      ${assinanteAtivo()&&exp?`<p class="auth-txt">Você ainda tem PouPou+ até <b>${dataAte(exp)}</b>, e apagar não devolve o que você pagou. <a href="/termos" target="_blank" rel="noopener">Ver devolução</a></p>`:""}
+      ${PERFIL.mp_status==="authorized"?`<p class="auth-txt">A cobrança no cartão também para.</p>`:""}
+      <form onsubmit="return apagarConta(event)">
+        <div class="auth-field"><label for="aApagar">Escreva APAGAR para confirmar</label><input id="aApagar" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false" required></div>
+        <p class="auth-err" id="authErr" aria-live="polite"></p>
+        <button class="auth-btn perigo" type="submit">Apagar minha conta</button>
+      </form><button class="auth-link" type="button" onclick="fecharLogin()">Voltar</button>`]}[m];
+  const [tit,corpo]=tela();
+  $("#loginModal").setAttribute("aria-label", tit);
+  $("#loginBox").innerHTML=`<button class="modal-x" type="button" onclick="fecharLogin()" aria-label="Fechar">✕</button>
+    <div class="auth-brand"><h2>Pou<span class="p2">Pou</span></h2></div>
+    <p class="auth-tit" id="authTit" tabindex="-1">${tit}</p>${corpo}`;
+}
+// prende o botão enquanto espera, e nunca deixa a janela travada se a internet cair
+async function authEnvia(ev, faz){ ev.preventDefault();
+  const err=$("#authErr"), btn=$("#loginBox .auth-btn"), txt=btn.textContent; err.textContent="";
+  btn.disabled=true; btn.textContent="Aguarde…";
+  let msg; try{ msg=await faz(); }catch(e){ msg="Erro de conexão. Tente de novo."; }
+  if(document.contains(btn)){ btn.disabled=false; btn.textContent=txt; if(msg) err.innerHTML=msg; } }
+function pedirSenha(ev){ authEnvia(ev, async()=>{
+    const email=($("#aEmail").value||"").trim().toLowerCase();
+    if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return "Digite um e-mail válido.";
+    if(!sb) return "Não conectei ao servidor. Recarregue a página.";
+    const {error}=await sb.auth.resetPasswordForEmail(email,{redirectTo:location.origin});
+    if(error && /seconds/i.test(error.message||"")) return "Espere um minuto e peça de novo.";
+    if(error && /fetch|network/i.test(error.message||"")) return "Erro de conexão. Tente de novo.";
+    if(error) return `Não consegui mandar o e-mail agora. Escreva para <a href="mailto:${EMAIL_POUPOU}?subject=Esqueci%20minha%20senha">${EMAIL_POUPOU}</a> que a gente resolve.`;
+    $("#loginBox form").outerHTML=`<p class="auth-txt" role="status">Se <b>${esc(email)}</b> tem conta aqui, o link chega em alguns minutos. Olhe também o spam.</p>`; });
+  return false; }
+function salvarSenha(ev){ authEnvia(ev, async()=>{
+    const senha=$("#aSenha").value||""; if(senha.length<6) return "A senha precisa de ao menos 6 caracteres.";
+    const {error}=await sb.auth.updateUser({password:senha});
+    if(error) return /different|same/i.test(error.message||"")?"Essa já era a sua senha. Escolha outra.":/session|expired|missing/i.test(error.message||"")?"Esse link venceu. Peça outro em Esqueci minha senha.":traduzErroAuth(error.message);
+    fecharLogin(); toast("Senha trocada ✓");
+    if(VOLTA_PARCEIROS) location.replace("/parceiros?cadastro"); });
+  return false; }
+function apagarConta(ev){ authEnvia(ev, async()=>{
+    const conf=($("#aApagar").value||"").trim().toUpperCase(); if(conf!=="APAGAR") return "Escreva APAGAR para confirmar.";
+    const r=await fetchAuth(`${API}/conta/apagar`,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({confirma:conf})});
+    if(!r.ok){ const d=await r.json().catch(()=>({})); return esc(typeof d.detail==="string"?d.detail:"Não consegui apagar agora. Tente de novo."); }
+    try{ const reg=await navigator.serviceWorker.getRegistration(), sub=reg&&await reg.pushManager.getSubscription(); if(sub) await sub.unsubscribe(); }catch(e){}
+    fecharLogin(); await sair(); toast("Conta apagada."); });
+  return false; }
 async function authSubmit(ev){ ev.preventDefault();
   const email=($("#aEmail").value||"").trim().toLowerCase(), senha=$("#aSenha").value||"";
   const nomeEl=$("#aNome"), nome=nomeEl?(nomeEl.value||"").trim():"";
@@ -3110,7 +3131,7 @@ async function authSubmit(ev){ ev.preventDefault();
     lsSet("mb_pos_login","");          // entrou por e-mail: nada pendente da volta do Google
     await carregarPerfil();
     const cb=_authCb;                 // captura ANTES do fecharLogin (que zera _authCb)
-    fecharLogin(); atualizarContaUI(); atualizarBadge();   // carrega a feira do usuário
+    fecharLogin("entrou"); atualizarContaUI(); atualizarBadge();   // carrega a feira do usuário
     if(contaNova) medirContaNova("email");
     if(contaNova) abrirOnboarding(async()=>{ await liberarTesteSeDisponivel(); if(cb) cb(); });   // conta nova -> mercados -> teste liberado -> segue
     else { if(acessoPremium()) reabrir(); if(cb) cb(); }   // quem já paga/está no teste vê os mercados na hora
@@ -3126,7 +3147,7 @@ function traduzErroAuth(m){
   if(m.includes("rate limit")||m.includes("too many")||m.includes("seconds")) return "Muitas tentativas. Espere um minutinho.";
   return "Não deu pra entrar agora. Tente de novo.";
 }
-async function sair(){ lsSet("mb_perfil","null"); try{ localStorage.removeItem("mb_cep"); }catch(e){} PERFIL_OK=false; if(sb){ try{ await sb.auth.signOut(); }catch(e){} } SESSAO=null; PERFIL={plano:"gratis",trial_ini:null,trial_usado:false,nome:null}; CESTA_EANS=new Set(); HIST_CACHE={}; setFavMercados([]); atualizarContaUI(); atualizarBadge(); loadPerfil(); }
+async function sair(){ lsSet("mb_perfil","null"); try{ localStorage.removeItem("mb_cep"); }catch(e){} PERFIL_OK=false; if(sb){ try{ await sb.auth.signOut(); }catch(e){} } SESSAO=null; PERFIL={plano:"gratis",trial_ini:null,trial_usado:false,nome:null}; CESTA_EANS=new Set(); setFavMercados([]); atualizarContaUI(); atualizarBadge(); loadPerfil(); }
 
 /* ------- onboarding de personalização (aparece 1x, logo após CRIAR a conta) -------
    Deixa a pessoa escolher os mercados que usa; viram favoritos (destaque na comparação
@@ -3137,6 +3158,7 @@ function abrirOnboarding(cb){
   if(!MERCADOS.length){ if(done) done(); return; }   // sem mercados carregados: não trava o fluxo
   _onbCb=done; _onbSel=new Set(favMercados());
   renderOnboarding(); $("#onbModal").classList.add("show");
+  if(!(history.state||{}).vazia) _porCima({vazia:1});
 }
 function renderOnboarding(){
   const u=usuario(); const nome=(u&&u.nome)?esc(u.nome.split(" ")[0]):"";
@@ -3233,7 +3255,7 @@ function seloFav(m){ return ehFav(m)?` <span class="fav-star" title="Seu mercado
 
 /* embrulha o conteúdo real (borrado) com o cadeado + CTA de desbloquear */
 function bloqueado(inner,titulo,sub){
-  const virgem=!estaLogado() || (!trialJaUsado() && plano()!=="assinante");
+  const virgem=!trialJaUsado() && plano()!=="assinante";
   const cta=(acessoPremium()||planoIncerto())?"Ver agora":virgem?`Liberar grátis por ${trialDiasOferta()} dias`:"Assine e desbloqueie";
   const solo=!String(inner||"").trim();
   return `<div class="paywall${solo?" pw-solo":""}">
@@ -3250,30 +3272,28 @@ function bloqueado(inner,titulo,sub){
 
 /* ---------------- tela de conta / assinatura / meus mercados ---------------- */
 function loadPerfil(secao, manterPlanos){
-  catAtiva=null; marcarNav(); $("#btnCesta").setAttribute("aria-pressed","false"); $("#q").value="";
+  const t=abreTela("conta",[]);
   const u=usuario(), prem=acessoPremium(), emTrial=trialAtivo(), assinante=assinanteAtivo();
-  ctx.textContent="";
   if(secao==="assinar") PF_PLANOS_ABERTO=true; else if(!manterPlanos) PF_PLANOS_ABERTO=false;
 
   const benef=`<ul class="benef">
       <li><span class="bi">${ic("pin")}</span><span class="bt"><b>Onde comprar cada item</b><small>O mercado mais barato pra cada produto da lista</small></span></li>
       <li><span class="bi">${ic("rota")}</span><span class="bt"><b>Rota otimizada</b><small>O que pegar em cada mercado pra gastar menos</small></span></li>
-      <li><span class="bi">${ic("chart")}</span><span class="bt"><b>Ranking de mercados</b><small>Qual supermercado sai mais barato pra sua feira</small></span></li>
-      <li><span class="bi">${ic("bell")}</span><span class="bt"><b>Alertas de preço</b><small>Aviso quando um item da sua lista baixa</small></span></li>
-      <li><span class="bi">${ic("star")}</span><span class="bt"><b>Mercados favoritos</b><small>Os seus mercados sempre em destaque</small></span></li>
+      <li><span class="bi">${ic("star")}</span><span class="bt"><b>Ranking de mercados</b><small>Qual supermercado sai mais barato pra sua feira</small></span></li>
+      <li><span class="bi">${ic("chart")}</span><span class="bt"><b>Histórico de cada mercado</b><small>Como o preço mudou em cada supermercado</small></span></li>
     </ul>`;
 
   // ---------- visitante (não logado): entrada enxuta ----------
   if(!u){
-    saida.innerHTML=`<div class="pf2">
+    mostra(t,`<div class="pf2">
       <div class="pf2-head"><span class="pf2-avatar">${ic("user")}</span>
         <div class="pf2-id"><div class="pf2-name">Visitante</div><div class="pf2-mail">Crie sua conta grátis pra ver onde economizar</div></div></div>
       <div class="pf2-plus"><div class="pf2-plus-h"><span class="pf2-plus-t">${ic("crown")} PouPou+</span></div>
-        <p class="pf2-plus-sub">Crie sua conta e comece com <b>${trialDiasOferta()} dias grátis</b> — sem cartão.</p>
+        <p class="pf2-plus-sub">${trialJaUsado()?"Entre na sua conta ou crie uma para assinar.":`Crie sua conta e comece com <b>${trialDiasOferta()} dias grátis</b> — sem cartão.`}</p>
         ${benef}
         <div class="pf2-plus-actions"><button class="btn-primary pf2-cta" type="button" onclick="abrirCadastro(()=>loadPerfil())">Criar conta grátis</button>
           <button class="btn-ghost" type="button" style="margin-top:8px" onclick="abrirLogin(()=>loadPerfil(),'entrar')">Já tenho conta · Entrar</button></div>
-      </div>${linksLegais()}</div>`;
+      </div>${linksLegais()}</div>`);
     return;
   }
 
@@ -3373,7 +3393,7 @@ function loadPerfil(secao, manterPlanos){
           <p class="pr-micro">${micro}</p>
         </div>
         <div class="benef-t">O que você desbloqueia</div>${benef}
-        <div class="pr-roi">${ic("check")}<span>Uma feira otimizada economiza <b>mais que um mês</b> de PouPou+. Ele se paga na primeira compra.</span></div>
+        <div class="pr-roi">${ic("check")}<span>Economizou <b>${PRECO_MENSAL}</b> no mês, o PouPou+ já se pagou.</span></div>
         <div class="pr-confia"><span>${ic("lock")} Pagamento seguro via Mercado Pago</span><span>Pix ou cartão</span></div>
         <div class="pr-mais"><button class="pf2-manage" type="button" aria-expanded="${PF_PLANOS_ABERTO}" onclick="pfPlanos(this)">${trialAvail?"Ver planos e pagar agora":"Escolher plano e forma de pagamento"}</button></div>
         <div class="pf2-planos" id="pf2Planos" ${PF_PLANOS_ABERTO?"":"hidden"}>${seletor}${payBtns}</div>
@@ -3401,7 +3421,7 @@ function loadPerfil(secao, manterPlanos){
           <span class="pf2-row-ch">${ic("chevron")}</span></button>
         <label class="modo-teste"><span class="lbl">Tema escuro<small>conforto pra vista à noite</small></span>
           <span class="switch"><input type="checkbox" id="tgTema" ${dark?"checked":""} onchange="toggleTema()"><span class="track"></span><span class="knob"></span></span></label>
-        ${pushSuportado()?`<label class="modo-teste"><span class="lbl">Notificações no celular<small>avisos de queda de preço, mesmo com o app fechado</small></span>
+        ${pushSuportado()?`<label class="modo-teste"><span class="lbl">Notificações no celular<small>1 aviso por dia, se algo da sua lista baixar</small></span>
           <span class="switch"><input type="checkbox" id="tgPush" onchange="togglePush(this)"><span class="track"></span><span class="knob"></span></span></label>
         <button id="pushTestBtn" class="btn-sm" type="button" hidden onclick="enviarPushTeste()" style="align-self:flex-start;margin-top:6px">Enviar notificação de teste</button>`:""}
       </div></div>`;
@@ -3444,11 +3464,12 @@ function loadPerfil(secao, manterPlanos){
       </div></div></aside>`;
 
   const sair=`<div class="pf2-foot"><button class="pf2-logout" type="button" onclick="sair()">${ic("external")} Sair da conta</button>`+
-    `<a class="pf2-ajuda" href="/ajuda">O app não abre ou travou? Veja a ajuda</a>${linksLegais()}</div>`;
+    `<a class="pf2-ajuda" href="/ajuda">O app não abre ou travou? Veja a ajuda</a>${linksLegais()}`+
+    `<button class="pf2-apagar" type="button" onclick="abrirLogin(null,'apagar')">Apagar minha conta</button></div>`;
 
-  saida.innerHTML=`<div class="pf2">${head}
+  mostra(t,`<div class="pf2">${head}
       <div class="pf2-grid"><div class="pf2-main">${plus}${indica}<a class="pf2-parceiro" href="/parceiros">💸 Quer ganhar dinheiro divulgando o PouPou? <b>Seja parceiro</b></a>${meus}${prefs}</div>${resumo}</div>
-      ${sair}</div>`;
+      ${sair}</div>`);
   carregarResumoPerfil();
   carregarIndicacao();
   sincronizarPushUI();
@@ -3757,67 +3778,6 @@ async function compartilharRef(){
     url:link}); }catch(e){}
 }
 
-/* ---------------- painel admin (só is_admin) ---------------- */
-let ADMIN_DATA=null;
-async function loadAdmin(){
-  if(!ehAdmin()){ toast("Acesso restrito"); return; }
-  catAtiva=null; marcarNav(); $("#btnCesta").setAttribute("aria-pressed","false"); $("#q").value="";
-  saida.innerHTML=`<p class="state">Carregando painel…</p>`; ctx.textContent="";
-  try{
-    const rs=await Promise.all([
-      fetchAuth(`${API}/admin/metricas`), fetchAuth(`${API}/admin/coleta`),
-      fetchAuth(`${API}/admin/usuarios`), fetchAuth(`${API}/admin/mercados`),
-    ]);
-    if(rs.some(r=>!r.ok)){   // 403 (não-admin/sessão expirada): mensagem clara, não painel vazio
-      saida.innerHTML=`<p class="state"><span class="big">${ic("lock")}</span>Não consegui abrir o painel (acesso negado ou sessão expirada).<br>Tente sair e entrar de novo.<br><button class="btn-primary" style="margin-top:14px;width:auto;padding:0 20px" onclick="loadPerfil()">Voltar</button></p>`;
-      return;
-    }
-    const [met,col,usu,mkt]=await Promise.all(rs.map(r=>r.json()));
-    ADMIN_DATA={met,col,usu,mkt}; renderAdmin();
-  }catch(e){ saida.innerHTML=`<p class="state">Erro ao carregar o painel admin.</p>`; }
-}
-function _admNum(v){ return (v==null?0:v).toLocaleString("pt-BR"); }
-function renderAdmin(){
-  const m=ADMIN_DATA.met;
-  const cards=[["Usuários",m.usuarios],["Assinantes",m.assinantes],["Em trial",m.em_trial],["Com lista",m.usuarios_com_lista],["Itens em listas",m.itens_em_listas],["Favoritos",m.favoritos],["Produtos",m.produtos],["Preços",m.precos_atuais],["Frescos",m.frescos],["Mercados ativos",m.mercados_ativos]];
-  const metHTML=`<div class="adm-cards">${cards.map(([l,v])=>`<div class="adm-card"><div class="adm-cn num">${_admNum(v)}</div><div class="adm-cl">${l}</div></div>`).join("")}</div>`;
-  const colHTML=(ADMIN_DATA.col.mercados||[]).map(x=>{
-    const cls=x.pct_24h>=80?"ok":x.pct_24h>=40?"warn":"bad";
-    return `<div class="adm-row ${x.ativo?"":"off"}">
-      <div class="adm-mkt"><b>${esc(x.nome)}</b><span class="adm-sub">${esc(x.plataforma||"")}${x.ativo?"":" · inativo"}</span></div>
-      <div class="adm-m"><span class="adm-mv num">${_admNum(x.n_produtos)}</span><span class="adm-ml">produtos</span></div>
-      <div class="adm-m"><span class="adm-mv num pill-${cls}">${x.pct_24h}%</span><span class="adm-ml">em 24h</span></div>
-      <div class="adm-m"><span class="adm-mv num">${x.carnes_frescas_24h}</span><span class="adm-ml">carnes 24h</span></div>
-      <div class="adm-m adm-when">${x.ultima?relTempo(x.ultima):"nunca"}</div>
-    </div>`;
-  }).join("");
-  const usuHTML=(ADMIN_DATA.usu.usuarios||[]).map(u=>{
-    const opts=["gratis","trial","assinante"].map(p=>`<option value="${p}" ${u.plano===p?"selected":""}>${p}</option>`).join("");
-    return `<div class="adm-urow">
-      <div class="adm-uinfo"><b>${esc(u.email||u.nome||(u.id||"").slice(0,8))}</b>${u.is_admin?'<span class="adm-tag">admin</span>':""}<span class="adm-sub">criado ${u.criado_em?relTempo(u.criado_em):"—"}</span></div>
-      <select class="adm-sel" onchange="admSetPlano('${jsesc(u.id)}',this.value)">${opts}</select>
-    </div>`;
-  }).join("");
-  const mktHTML=(ADMIN_DATA.mkt.mercados||[]).map(x=>`<div class="adm-urow">
-      <div class="adm-uinfo"><b>${esc(x.nome)}</b><span class="adm-sub">${esc(x.plataforma||"")} · ${esc(x.cidade||"")}</span></div>
-      <label class="adm-sw"><input type="checkbox" ${x.ativo?"checked":""} onchange="admToggleMercado('${jsesc(x.slug)}',this.checked)"><span class="adm-sw-t"></span></label>
-    </div>`).join("");
-  const pp=Object.entries(ADMIN_DATA.usu.por_plano||{}).map(([k,v])=>`${k} ${v}`).join(" · ");
-  saida.innerHTML=`
-    <div class="adm-top"><button class="adm-back" type="button" onclick="loadPerfil()">← Conta</button><span class="adm-title">Painel admin</span></div>
-    <div class="sec-title">Métricas</div>${metHTML}
-    <div class="sec-title">Saúde da coleta <span class="muted">últimas 24h</span></div><div class="adm-list">${colHTML}</div>
-    <div class="sec-title">Usuários <span class="muted">${ADMIN_DATA.usu.total} · ${pp}</span></div><div class="adm-list">${usuHTML}</div>
-    <div class="sec-title">Mercados <span class="muted">ligar/desligar</span></div><div class="adm-list">${mktHTML}</div>`;
-}
-async function admSetPlano(uid, plano){
-  try{ const r=await fetchAuth(`${API}/admin/usuario/${uid}/plano`,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({plano})});
-    toast(r.ok?`Plano → ${plano} ✓`:"Erro ao atualizar"); }catch(e){ toast("Erro ao atualizar"); }
-}
-async function admToggleMercado(slug, ativo){
-  try{ const r=await fetchAuth(`${API}/admin/mercado/${slug}/ativo`,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({ativo})});
-    toast(r.ok?(ativo?"Mercado ativado ✓":"Mercado desativado ✓"):"Erro"); }catch(e){ toast("Erro"); }
-}
 /* ------- Meu CEP (perfil): trocar quando quiser. Fica só neste aparelho (não vai pro servidor). ------- */
 const CEP_KEY="mb_cep";
 function meuCep(){ try{ const o=JSON.parse(lsGet(CEP_KEY,"null")); return (o&&/^\d{8}$/.test(o.cep||""))?o:null; }catch(e){ return null; } }
@@ -3929,7 +3889,7 @@ function aplicarTemaSazonal(t){
   try{ if(t) localStorage.setItem("mb-sazonal",t); else localStorage.removeItem("mb-sazonal"); }catch(e){}
   nevar(t==="natal");
   if(antes!==t){ desenharAtalhos(); if(FRESCOS_LISTA) { renderFrescos(FRESCOS_LISTA); marcarNav(); }
-    if(!t && catAtiva==="fresco:natal"){ const p=(categorias||[]).find(c=>c.disponivel); if(p) loadCategoria(p.slug,p.nome); } }
+    if(!t && catAtiva==="fresco:natal") primeiraTela(); }
 }
 async function carregarTemaSazonal(){
   nevar(temaSazonal()==="natal");
@@ -3950,20 +3910,15 @@ function faixaNatalVista(){
   document.documentElement.classList.add("faixa-vista");
   try{ localStorage.setItem("mb-faixa-vista",new Date().toDateString()); }catch(e){}
 }
-async function loadNatal(){ catAtiva="fresco:natal"; marcarNav(); $("#q").value=""; $("#btnCesta").setAttribute("aria-pressed","false");
-  saida.innerHTML=`<p class="state">Montando a ceia…</p>`; ctx.textContent="";
-  window.scrollTo({top:Math.min(window.scrollY,(document.getElementById("barraFixa")||{}).offsetTop||0)});
-  try{ const d=await fetchAuth(`${API}/natal`).then(r=>r.json());
-    const gs=(d.grupos||[]).filter(g=>g.itens&&g.itens.length);
-    const n=gs.reduce((a,g)=>a+g.itens.length,0);
-    ctx.textContent=n?`${n} produtos da ceia`:"";
-    if(!n){ saida.innerHTML=`<p class="state"><span class="big">🎄</span>Ainda montando a ceia de Natal.</p>`; return; }
-    saida.innerHTML=`<div class="natal-topo"><h2>🎄 Especial de Natal</h2><p>A ceia comparada nos supermercados de Campinas e região.</p></div>
+async function loadNatal(){
+  const t=abreTela("natal",[],esqueleto(6));
+  try{ const d=await pega(`${API}/natal`), gs=(d.grupos||[]).filter(g=>g.itens&&g.itens.length), n=gs.reduce((a,g)=>a+g.itens.length,0);
+    mostra(t, n?`<div class="natal-topo"><h2>🎄 Especial de Natal</h2><p>A ceia comparada nos supermercados de Campinas e região.</p></div>
       ${gs.map(g=>`<section class="natal-grupo"><h3 class="natal-h"><span class="em" aria-hidden="true">${NATAL_EMOJI[g.icone]||"🎁"}</span>${esc(g.nome)} <span class="muted">${g.itens.length}</span></h3>
-        <div class="grid">${g.itens.map(cardProduto).join("")}</div></section>`).join("")}`;
-  }catch(e){ saida.innerHTML=`<p class="state">Erro ao carregar o especial de Natal.</p>`; } }
+        <div class="grid">${g.itens.map(cardProduto).join("")}</div></section>`).join("")}`:`<p class="state"><span class="big">🎄</span>Ainda montando a ceia de Natal.</p>`,
+      n?`${n} produtos da ceia`:"");
+  }catch(e){ telaErro(t); } }
 
-let t=null;
 // buscas populares (atalhos do topo)
 const ATALHOS=["Arroz","Feijão","Leite","Café","Óleo de soja","Açúcar","Carne","Ovos"];
 const ATALHOS_NATAL=["Panetone","Peru","Chester","Bacalhau","Espumante","Farofa","Castanha","Uva passa"];
@@ -3972,9 +3927,12 @@ function desenharAtalhos(){ const el=document.getElementById("atalhos"); if(!el)
   el.innerHTML=`<span class="lbl">${natal?"🎄 Na ceia":"Populares"}</span>`+lista.map(a=>`<button class="atalho" type="button" data-q="${esc(a)}">${esc(a)}</button>`).join(""); }
 (function(){ const el=document.getElementById("atalhos"); if(!el) return;
   desenharAtalhos();
-  el.addEventListener("click",e=>{ const b=e.target.closest(".atalho"); if(!b) return; const q=$("#q"); q.value=b.dataset.q; loadBusca(b.dataset.q); });
+  el.addEventListener("click",e=>{ const b=e.target.closest(".atalho"); if(!b) return; loadBusca(b.dataset.q); });
 })();
-$("#q").addEventListener("input",e=>{ clearTimeout(t); const q=e.target.value.trim(); $("#btnCesta").setAttribute("aria-pressed","false"); t=setTimeout(()=>loadBusca(q),260); });
+$("#q").addEventListener("input",e=>{ clearTimeout(_buscaT); const q=e.target.value.trim();
+  if(q.length>1) _buscaT=setTimeout(()=>loadBusca(q),260);
+  else if(!q && AQUI && AQUI.r.k==="busca") _buscaT=setTimeout(()=>{ if(AQUI.ant) history.back(); else primeiraTela(); },700); });   // apagou tudo: volta pra tela de antes
+$("#q").addEventListener("keydown",e=>{ if(e.key==="Enter") e.target.blur(); });   // fecha o teclado do celular: ele tapa o resultado
 $("#btnCesta").addEventListener("click",loadCesta);
 
 (async function init(){
@@ -3985,12 +3943,14 @@ $("#btnCesta").addEventListener("click",loadCesta);
   if(lerConsent()) ligarMedicao(); else abrirAvisoCookies(false);   // Google/Meta só com "Aceitar"
   setTemaBtn();
   // restaura a sessão salva (login persiste entre visitas) e carrega o perfil/plano da conta
-  let oauthRetorno=false;
+  let oauthRetorno=false; const pedeSenha=new URLSearchParams(location.search).get("senha")==="esqueci";   // tocado na página de Parceiros
   if(sb){
     try{ const {data}=await sb.auth.getSession(); SESSAO=data.session||null;
       // entrou pelo Google na página de Parceiros e o login voltou para cá: devolve para /parceiros
-      const volta=lsGet("mb_volta",""); if(volta) lsSet("mb_volta","");
-      if(SESSAO && /^\/parceiros\|\d+$/.test(volta) && Date.now()-(+volta.split("|")[1])<15*60*1000){ location.replace("/parceiros?cadastro"); return; }
+      const volta=lsGet("mb_volta","");
+      VOLTA_PARCEIROS=/^\/parceiros\|\d+$/.test(volta) && Date.now()-(+volta.split("|")[1])<(SENHA_NOVA?60:15)*60*1000;
+      if(volta && !pedeSenha) lsSet("mb_volta","");   // veio pedir a senha pela página de Parceiros: guarda até o link do e-mail
+      if(SESSAO && VOLTA_PARCEIROS && !SENHA_NOVA && !pedeSenha){ location.replace("/parceiros?cadastro"); return; }
       if(SESSAO) await carregarPerfil(); }catch(e){}
     oauthRetorno = lsGet("mb_oauth_pending","")==="1"; if(oauthRetorno) lsSet("mb_oauth_pending","");
     sb.auth.onAuthStateChange((_ev,sess)=>{ SESSAO=sess||null; atualizarContaUI(); if(sess) talvezVincularIndicacao();
@@ -3998,11 +3958,18 @@ $("#btnCesta").addEventListener("click",loadCesta);
       if(_ev==="SIGNED_IN"){ registrarAcesso(); copiarConsentConta(); } });   // entrou agora: o acesso do dia ganha o "quem"; a escolha de cookies vai pra conta
     if(SESSAO){ talvezVincularIndicacao(); copiarConsentConta(); }   // sessão já ativa (ou volta do Google) com código pendente
   }
+  if(pedeSenha||SENHA_NOVA||LINK_VENCIDO) history.replaceState(history.state,"",location.pathname);
+  if(SENHA_NOVA && SESSAO) abrirLogin(null,"nova");   // voltou pelo link do e-mail
+  else if(SENHA_NOVA||LINK_VENCIDO){ abrirLogin(null,"esqueci"); $("#authErr").textContent="Esse link venceu ou já foi usado. Peça outro."; }
+  else if(pedeSenha && !SESSAO) abrirLogin(null,"esqueci");
   carregarTemaSazonal();   // Natal etc. (liga/desliga na /gestao)
   registrarAcesso();   // 1 registro por aparelho por dia (painel /gestao)
   carregarOferta();    // bônus do Pix / parcelas do anual (sem esperar: a tela usa os valores de partida)
   await tratarRetornoPagamento();   // se voltou do checkout do Mercado Pago
   atualizarContaUI();
+  // veio de uma página nossa achada no Google ou do aviso de preço no celular: /?busca=arroz, /?produto=EAN, /?lista=1
+  const qs=new URLSearchParams(location.search), qBusca=(qs.get("busca")||"").trim().slice(0,80), qProd=(qs.get("produto")||"").replace(/\D/g,"");
+  if(qs.has("busca")||qs.has("produto")||qs.has("lista")){ history.replaceState(null,"",location.pathname); AQUI=null; if(qBusca.length>1) loadBusca(qBusca); else if(qs.has("lista")) loadCesta(); }
   // tocou no "Testar grátis" antes do app carregar: abre agora (sem esperar as listas), e só
   // se a pessoa ainda não abriu o cadastro por conta própria
   if(window.__heroPend){ window.__heroPend=0; if(!$("#loginModal").classList.contains("show")) heroCtaClique(); }
@@ -4022,13 +3989,13 @@ $("#btnCesta").addEventListener("click",loadCesta);
     const seguir=()=>{ if(posLogin==="teste") liberarTesteSeDisponivel(); };
     if(precisaOnboarding()) abrirOnboarding(seguir); else seguir();
   }
-  try{ const d=await fetch(`${API}/categorias`).then(r=>r.json());
-    categorias=d.categorias; renderCats();
-    const p=categorias.find(c=>c.disponivel); if(p && !saida.childElementCount) loadCategoria(p.slug,p.nome);   // já tocou em algo ("Renovar", Minha conta…): fica na tela dela
-  }catch(e){ if(!saida.childElementCount) saida.innerHTML=`<p class="state">Não consegui carregar as categorias.</p>`; }
-  try{ const f=await fetch(`${API}/frescos/categorias`).then(r=>r.json());
-    renderFrescos(f.categorias);
-  }catch(e){}
+  try{ categorias=(await pega(`${API}/categorias`,fetch)).categorias; renderCats(); }catch(e){}
+  if(!PEDIDO){   // ninguém tocou em nada ainda ("Renovar", Minha conta…): recarregou → a mesma tela; abriu agora → a primeira
+    const r=AQUI&&AQUI.r;
+    if(r && ROTAS[r.k] && (r.k!=="natal"||temaSazonal()==="natal") && (r.k!=="categoria"||categorias.some(c=>c.disponivel&&c.slug===r.a[0]))) abreRota(r);
+    else{ AQUI=null; primeiraTela(); if(qProd) abrirProduto(qProd); } }
+  try{ renderFrescos((await pega(`${API}/frescos/categorias`,fetch)).categorias); }catch(e){}
+  marcarNav();
   talvezPedirPush();   // convite proativo de notificações (só logado, permissão ainda não decidida)
 })();
 
@@ -4156,8 +4123,8 @@ async function togglePush(el){
   const tb=document.getElementById("pushTestBtn"); if(tb) tb.hidden=!el.checked;
 }
 async function enviarPushTeste(){
-  const r=await fetchAuth(`${API}/push/test`,{method:"POST"}).then(x=>x.json()).catch(()=>null);
-  toast(r&&r.enviados>0 ? "Teste enviado 📲 — trave o celular e veja a notificação!" : "Nada enviado (ative primeiro).");
+  const r=await fetchAuth(`${API}/push/test`,{method:"POST"}).then(x=>x.status===429?{espera:1}:x.json()).catch(()=>null);
+  toast(r&&r.espera ? "Já enviei. Espere uns segundos." : r&&r.enviados>0 ? "Teste enviado 📲 — trave o celular e veja a notificação!" : "Nada enviado (ative primeiro).");
 }
 async function sincronizarPushUI(){
   const t=document.getElementById("tgPush"); if(!t) return;
@@ -4171,7 +4138,7 @@ function pedirPushBanner(){
   if(document.getElementById("pushAsk") || document.getElementById("pwaBar")) return;
   const bar=document.createElement("div"); bar.id="pushAsk"; bar.className="pwa-bar";
   bar.innerHTML=`<span class="pwa-ic">${ic("bell")}</span>`+
-    `<span class="pwa-tx">Quer saber na hora quando os produtos que você acompanha <b>baixarem de preço</b>? Ative os avisos.</span>`+
+    `<span class="pwa-tx">Quer um aviso no celular quando algo da sua lista <b>baixar de preço</b>?</span>`+
     `<button class="pwa-inst" type="button">Ativar</button>`+
     `<button class="pwa-x" type="button" aria-label="Agora não">✕</button>`;
   document.body.appendChild(bar);

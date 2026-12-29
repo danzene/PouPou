@@ -28,9 +28,8 @@ import httpx
 from dotenv import load_dotenv
 
 from analise import normalizar
-from coletores.base import ItemColeta, MercadoIndisponivel, robots_permite
-from coletores.convertiez import ColetorConvertiez
-from coletores.vtex import ColetorVTEX, _headers
+from coletores.base import ItemColeta, MercadoIndisponivel
+from coletores.vtex import ESGOTADOS_MAX, ColetorVTEX, _headers
 from db import database
 
 RAIZ = Path(__file__).resolve().parent
@@ -56,6 +55,8 @@ def refrescar_vtex(conn, cfg: dict, delay: float, contato: str) -> int:
                       **cfg.get("params", {}))
     agora = datetime.now(timezone.utc).isoformat()
     n = 0
+    vendendo: set[str] = set()
+    esgotados: set[str] = set()
     try:
         with httpx.Client(headers=_headers(contato), timeout=col.timeout, follow_redirects=True) as client:
             for i in range(0, len(eans), LOTE):
@@ -73,6 +74,10 @@ def refrescar_vtex(conn, cfg: dict, delay: float, contato: str) -> int:
                     item = col._parse_produto(prod)
                     if not isinstance(item, ItemColeta):
                         continue  # refresh é por EAN conhecido; ignora perecível eventual
+                    if item.esgotado:
+                        esgotados.add(item.ean)
+                        continue
+                    vendendo.add(item.ean)
                     medida = normalizar.extrair_medida(item.nome)
                     ppu, _ = normalizar.preco_por_unidade(item.preco, medida)
                     lote.append({"ean": item.ean, "preco": item.preco, "preco_por_unidade": ppu,
@@ -83,6 +88,14 @@ def refrescar_vtex(conn, cfg: dict, delay: float, contato: str) -> int:
                 if (i // LOTE) % 10 == 0:
                     conn.commit()
         conn.commit()
+        esgotados -= vendendo
+        if len(esgotados) <= ESGOTADOS_MAX * (len(vendendo) + len(esgotados)):
+            fora = database.tirar_esgotados(conn, mid, eans=esgotados)
+            if fora:
+                log.info("[%s] %d produtos esgotados tirados do app.", slug, fora)
+        elif esgotados:
+            log.warning("[%s] %d de %d marcados sem estoque: sinal não confiável, não tiro nada.",
+                        slug, len(esgotados), len(vendendo) + len(esgotados))
         log.info("[%s] OK: %d de %d preços atualizados.", slug, n, len(eans))
     except MercadoIndisponivel as exc:
         conn.commit()
@@ -90,59 +103,9 @@ def refrescar_vtex(conn, cfg: dict, delay: float, contato: str) -> int:
     return n
 
 
-def refrescar_convertiez(conn, cfg: dict, delay: float, contato: str) -> int:
-    """Refresh do Convertiez (Super Pague Menos): re-busca as PÁGINAS dos produtos já
-    conhecidos (URLs na tabela `links`) e atualiza preço/desconto. É 1 requisição por
-    produto (o EAN/preço só vêm na página), mas limitado aos EANs conhecidos — mantém o
-    preço fresco entre as varreduras completas (que rotacionam o catálogo em ~1 semana e
-    deixariam promoções dias atrasadas). Preço promocional passa a refletir o site."""
-    slug, base = cfg["slug"], cfg["url_base"].rstrip("/")
-    row = conn.execute("SELECT id FROM mercados WHERE slug = ?", (slug,)).fetchone()
-    if not row:
-        return 0
-    mid = row["id"]
-    rows = conn.execute(
-        "SELECT l.ean, l.url FROM links l "
-        "WHERE l.mercado_id = ? AND l.url IS NOT NULL AND EXISTS "
-        "(SELECT 1 FROM precos_atual pa WHERE pa.ean = l.ean AND pa.mercado_id = l.mercado_id)",
-        (mid,)).fetchall()
-    if not rows:
-        log.info("[%s] sem URLs conhecidas (rode coletar.py antes).", slug)
-        return 0
-    col = ColetorConvertiez(slug=slug, nome=cfg["nome"], url_base=base, delay=delay,
-                            contato=contato, **cfg.get("params", {}))
-    headers = col._headers()
-    if not robots_permite(base, "/produto/p", headers["User-Agent"], headers):
-        log.warning("[%s] robots.txt bloqueia páginas de produto — pulando refresh.", slug)
-        return 0
-    agora = datetime.now(timezone.utc).isoformat()
-    n = 0
-    with httpx.Client(headers=headers, timeout=col.timeout, follow_redirects=True) as client:
-        for i, r in enumerate(rows):
-            url = r["url"]
-            href = url[len(base):] if url.startswith(base) else None
-            if not href:
-                continue
-            item = col._produto(client, href, None)  # re-busca a página; EAN/preço frescos
-            if not isinstance(item, ItemColeta):
-                continue  # refresh é por EAN; ignora perecível/None (página fora do ar)
-            medida = normalizar.extrair_medida(item.nome)
-            ppu, _ = normalizar.preco_por_unidade(item.preco, medida)
-            database.inserir_preco(conn, ean=item.ean, mercado_id=mid, preco=item.preco,
-                preco_por_unidade=ppu, coletado_em=agora, so_no_site=item.so_no_site,
-                preco_de=item.preco_de, desconto_pct=item.desconto_pct, oferta_tipo=item.oferta_tipo)
-            n += 1
-            if i % 50 == 0:
-                conn.commit()
-    conn.commit()
-    log.info("[%s] OK: %d de %d preços atualizados.", slug, n, len(rows))
-    return n
-
-
 # plataforma -> função de refresh rápido (só os produtos já conhecidos)
 REFRESHERS = {
     "vtex": refrescar_vtex,
-    "convertiez": refrescar_convertiez,
 }
 
 

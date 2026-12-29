@@ -4,7 +4,8 @@ Consome a API pública de catálogo (JSON estruturado), nunca HTML:
     GET {url_base}/api/catalog_system/pub/products/search/?ft={termo}&_from=&_to=
 
 Só mantém itens COM EAN (industrializados com código de barras); isso já
-exclui granel/hortifrúti naturalmente. Preço = primeiro seller disponível.
+exclui granel/hortifrúti naturalmente. Preço = primeiro seller disponível; produto
+sem nenhum seller com estoque fica de fora (a loja continua mandando o preço dele).
 """
 from __future__ import annotations
 
@@ -30,6 +31,12 @@ OFFSET_MAX = 2500  # a VTEX recusa _from > 2500 (HTTP 400) — por isso a varred
 # A VTEX devolve ean="0" (ou lixo) para itens sem código de barras real;
 # deixá-los entrar faria produtos diferentes colidirem na mesma chave.
 _GTIN_LENS = {8, 12, 13, 14}
+
+# Loja que diz que mais de 35% do catálogo acabou não está informando estoque de verdade
+# (medido em 28/12/2026: Savegnago 13%, Oba 14%, Covabra e Atacadão 1%): aí o sinal é
+# ignorado e tudo entra como antes, pra nunca esvaziar um mercado por engano.
+ESGOTADOS_MAX = 0.35
+ESGOTADOS_MIN_ITENS = 200
 
 
 def ean_valido(ean: str) -> bool:
@@ -85,6 +92,7 @@ class ColetorVTEX(Coletor):
         self.timeout = timeout
         self.max_por_termo = max_por_termo
         self.contato = contato
+        self.esgotados: dict[str, object] = {}   # o que a loja mostra mas não tem pra vender
         self._falhas_seguidas = 0   # disjuntor: falhas HTTP consecutivas
         self._max_falhas = 12       # aborta o mercado só após MUITAS falhas seguidas
                                     # (WAFs bursty devolvem rachos de 429 antes de voltar;
@@ -123,8 +131,33 @@ class ColetorVTEX(Coletor):
                 f"o mercado pra não travar; preço antigo é mantido e marcado como defasado.")
         return None
 
+    # -- estoque ----------------------------------------------------------
+    def _so_com_estoque(self, itens) -> Iterator[ItemColeta]:
+        """Deixa passar só o que dá pra comprar; o resto vai pra `self.esgotados`."""
+        n, com, sem = 0, set(), {}
+        for it in itens:
+            n += 1
+            k = chave_dedup(it)
+            if it.esgotado:
+                sem[k] = it
+                continue
+            com.add(k)
+            yield it
+        sem = {k: it for k, it in sem.items() if k not in com}
+        if n >= ESGOTADOS_MIN_ITENS and len(sem) > ESGOTADOS_MAX * n:
+            log.warning("[%s] %d de %d itens marcados sem estoque: sinal não confiável, "
+                        "entram todos.", self.slug, len(sem), n)
+            yield from sem.values()
+            return
+        self.esgotados.update(sem)
+        if sem:
+            log.info("[%s] %d de %d itens esgotados na loja ficam de fora.", self.slug, len(sem), n)
+
     # -- interface --------------------------------------------------------
     def coletar(self, sementes: list[tuple[str, str]]) -> Iterator[ItemColeta]:
+        yield from self._so_com_estoque(self._coletar_termos(sementes))
+
+    def _coletar_termos(self, sementes: list[tuple[str, str]]) -> Iterator[ItemColeta]:
         headers = _headers(self.contato)
         if not robots_permite(self.url_base, CAMINHO_BUSCA, headers["User-Agent"], headers):
             log.warning("[%s] robots.txt não permite — pulando mercado.", self.slug)
@@ -136,6 +169,9 @@ class ColetorVTEX(Coletor):
 
     # -- varredura de CATÁLOGO COMPLETO (por árvore de categorias) ---------
     def coletar_catalogo(self) -> Iterator[ItemColeta]:
+        yield from self._so_com_estoque(self._varrer_catalogo())
+
+    def _varrer_catalogo(self) -> Iterator[ItemColeta]:
         """Varre TODO o catálogo pela árvore de categorias (não por termos-semente).
 
         Para cada categoria pagina com fq=C:{caminho completo de ids}; se a categoria
@@ -222,7 +258,8 @@ class ColetorVTEX(Coletor):
                 k = chave_dedup(item)
                 if k in vistos:
                     continue
-                vistos.add(k)
+                if not item.esgotado:   # o mesmo EAN pode vir de novo, em outro anúncio com estoque
+                    vistos.add(k)
                 if isinstance(item, ItemColeta):
                     item.categoria = categoria
                 yield item
@@ -283,6 +320,7 @@ class ColetorVTEX(Coletor):
         if not preco or preco <= 0:
             return None
         preco = float(preco)
+        esgotado = not self._tem_estoque(seller)
 
         imagem = None
         imagens = sku.get("images") or []
@@ -310,11 +348,14 @@ class ColetorVTEX(Coletor):
             # Sem código de barras real: se for FRESCO (açougue/hortifrúti/padaria),
             # vira perecível (cruza por nome); senão é descartado (fora do escopo).
             cod = str(prod.get("productId") or sku.get("itemId") or prod.get("linkText") or "").strip()
-            return perecivel_se_fresco(
+            fresco = perecivel_se_fresco(
                 cod_interno=cod, nome=nome, preco=preco, unidade=unidade,
                 imagem_url=imagem, url=link, preco_de=preco_de, desconto_pct=desconto_pct,
                 oferta_tipo=oferta_tipo,
             )
+            if fresco is not None:
+                fresco.esgotado = esgotado
+            return fresco
 
         return ItemColeta(
             ean=ean,
@@ -329,13 +370,15 @@ class ColetorVTEX(Coletor):
             preco_de=preco_de,
             desconto_pct=desconto_pct,
             oferta_tipo=oferta_tipo,
+            esgotado=esgotado,
         )
 
     @staticmethod
-    def _melhor_seller(sellers: list[dict]) -> dict | None:
-        """Primeiro seller disponível; se nenhum marcar disponibilidade, o primeiro."""
-        for s in sellers:
-            oferta = s.get("commertialOffer") or {}
-            if oferta.get("IsAvailable") and (oferta.get("AvailableQuantity") or 0) > 0:
-                return s
-        return sellers[0] if sellers else None
+    def _tem_estoque(seller: dict) -> bool:
+        oferta = seller.get("commertialOffer") or {}
+        return bool(oferta.get("IsAvailable")) and (oferta.get("AvailableQuantity") or 0) > 0
+
+    @classmethod
+    def _melhor_seller(cls, sellers: list[dict]) -> dict | None:
+        """Primeiro seller com estoque; se nenhum tiver, o primeiro (o item sai marcado esgotado)."""
+        return next((s for s in sellers if cls._tem_estoque(s)), sellers[0] if sellers else None)

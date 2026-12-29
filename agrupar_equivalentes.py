@@ -110,9 +110,24 @@ def calcular(conn) -> dict[str, str]:
     return mapa
 
 
+def acertar_medidas(conn, gravar: bool = True) -> int:
+    """O tamanho guardado segue o nome do produto: a unidade de um mercado com a quantidade de outro dava '10 kg' em
+    caixa de cápsulas. Sai errado também no histórico, por isso não basta acertar na tela."""
+    muda = []
+    for r in conn.execute("SELECT ean, nome_canonico, qtd_embalagem, unidade FROM produtos").fetchall():
+        qtd, un = normalizar.tamanho(r["nome_canonico"], r["qtd_embalagem"], r["unidade"])
+        if qtd and (un != r["unidade"] or abs(qtd - (r["qtd_embalagem"] or 0)) > 1e-6):
+            muda.append((un, qtd, r["ean"]))
+    if gravar and muda:
+        conn.executemany("UPDATE produtos SET unidade = ?, qtd_embalagem = ? WHERE ean = ?", muda)
+        conn.commit()
+    return len(muda)
+
+
 def main(argv: list[str]) -> int:
     conn = database.conectar(os.getenv("DB_PATH", "dados/precos.db"))
     database.inicializar(conn)
+    log.info("%d tamanhos acertados pelo nome", acertar_medidas(conn, "--simular" not in argv))
     database.garantir_equivalentes(conn)
     mapa = calcular(conn)
     log.info("%d códigos juntados a %d produtos principais", len(mapa), len(set(mapa.values())))

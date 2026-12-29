@@ -49,7 +49,7 @@ TWA, abre em Custom Tab.
 | Imagem de destaque (1024×500) | Precisa criar (logo + frase sobre fundo verde). |
 | Capturas de celular (mín. 2) | `front/screenshots/home.png` e `front/screenshots/produtos.png` (tire mais pelo celular se quiser) |
 | Categoria | Compras |
-| E-mail de contato | `contato@poupou.app` |
+| E-mail de contato | `poupouaplicativo@gmail.com` |
 
 ## 4. Subir o `.aab`
 

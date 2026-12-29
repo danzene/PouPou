@@ -23,8 +23,10 @@ import re
 from datetime import date, datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
 
-from fastapi import APIRouter, Body, Header, HTTPException, Response
-from fastapi.responses import FileResponse
+from fastapi import APIRouter, Body, Header, HTTPException, Request, Response
+from fastapi.responses import HTMLResponse
+
+from api.paginas import com_codigo
 
 log = logging.getLogger("api.parceiros")
 router = APIRouter()
@@ -36,7 +38,6 @@ DIAS_SEGURA_TROCA_PIX = 15         # troca de chave Pix segura o próximo Pix po
 ALERTA_PICO_24H = 10               # mais que isso de indicados em 24h vira alerta
 CFG_PADRAO = {"ativo": True, "valores": [7.0, 4.0, 4.0], "dias_espera": 7, "minimo": 10.0}
 STATUS_PARCEIRO = ("ativo", "em_analise", "bloqueado")
-TIPOS_PIX = ("cpf", "email", "telefone", "aleatoria")
 
 # ligados pelo main.py (evita import circular): conexão, quem está logado, admin, e-mail, site
 _DEP: dict = {}
@@ -107,6 +108,30 @@ def _log(conn, acao, parceiro_uid=None, quem=None, **detalhe) -> None:
         log.warning("parceiros log %s: %s", acao, e)
 
 
+# Clientes de cada parceiro, contando quem depois apagou a própria conta: a ligação some junto com o perfil, então
+# cliente_saiu() guarda no registro (sem nome nem e-mail) para os números do parceiro e da campanha não diminuírem.
+INDICADOS = ("(SELECT cliente_uid, parceiro_uid, vinculado_em FROM parceiro_indicados UNION ALL "
+             "SELECT (detalhe->>'cliente')::uuid, parceiro_uid, (detalhe->>'vinculado_em')::timestamptz "
+             "FROM parceiro_log WHERE acao = 'cliente_apagou_conta')")
+
+
+def e_parceiro(conn, uid) -> bool:
+    return _pg(conn) and _tabelas_ok(conn) and \
+        conn.execute("SELECT 1 FROM parceiros WHERE uid = ?", (uid,)).fetchone() is not None
+
+
+def cliente_saiu(conn, uid) -> None:
+    """Dentro da transação que apaga a conta (erro sobe de propósito: ou grava e apaga, ou nada)."""
+    if not (_pg(conn) and _tabelas_ok(conn)):
+        return
+    conn.execute("INSERT INTO parceiro_log (quem, acao, parceiro_uid, detalhe) SELECT NULL, 'cliente_apagou_conta', "
+                 "parceiro_uid, jsonb_build_object('cliente', cliente_uid, 'vinculado_em', vinculado_em) "
+                 "FROM parceiro_indicados WHERE cliente_uid = ?", (uid,))
+    from api import recrutadores
+    if recrutadores.tabelas_ok(conn):   # entrou pelo link da campanha e não virou parceiro
+        conn.execute("DELETE FROM recrutador_motoqueiros WHERE uid = ?", (uid,))
+
+
 # ----------------------------------------------------------------------------- validações
 def cpf_valido(cpf: str) -> bool:
     d = re.sub(r"\D", "", cpf or "")
@@ -117,31 +142,6 @@ def cpf_valido(cpf: str) -> bool:
         if (s * 10 % 11) % 10 != int(d[n]):
             return False
     return True
-
-
-def _limpa_pix(tipo: str, chave: str, cpf: str) -> str:
-    chave = (chave or "").strip()
-    if tipo == "cpf":
-        d = re.sub(r"\D", "", chave)
-        if d != cpf:
-            raise HTTPException(400, "A chave Pix do tipo CPF precisa ser o seu próprio CPF.")
-        return d
-    if tipo == "email":
-        if not re.fullmatch(r"[^@\s]{1,64}@[^@\s]{1,190}\.[^@\s]{2,}", chave):
-            raise HTTPException(400, "E-mail da chave Pix inválido.")
-        return chave.lower()
-    if tipo == "telefone":
-        d = re.sub(r"\D", "", chave)
-        if d.startswith("55") and len(d) in (12, 13):
-            d = d[2:]
-        if len(d) not in (10, 11):
-            raise HTTPException(400, "Telefone da chave Pix inválido. Use DDD + número.")
-        return "+55" + d
-    if tipo == "aleatoria":
-        if not re.fullmatch(r"[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}", chave):
-            raise HTTPException(400, "Chave aleatória inválida (ela tem 32 letras e números com tracinhos).")
-        return chave.lower()
-    raise HTTPException(400, "Escolha o tipo da chave Pix.")
 
 
 def _mascara_cpf(cpf: str) -> str:
@@ -443,8 +443,9 @@ def _sem_programa():
 
 
 @router.get("/parceiros")
-def pagina_parceiros():
-    return FileResponse(_DEP["raiz"] / "front" / "parceiros.html", headers={"Cache-Control": "no-cache"})
+def pagina_parceiros(request: Request):
+    html = (_DEP["raiz"] / "front" / "parceiros.html").read_text(encoding="utf-8")
+    return HTMLResponse(com_codigo(html, request, "r"), headers={"Cache-Control": "no-cache"})
 
 
 @router.get("/parceiros/info")
@@ -481,7 +482,7 @@ def parceiros_eu(authorization: str | None = Header(None)):
             "SELECT i.cliente_uid, i.vinculado_em, pr.plano, pr.plano_expira_em, pr.trial_ini, pr.trial_dias, "
             "(SELECT COALESCE(SUM(parcelas),0) FROM parceiro_comissoes k WHERE k.cliente_uid = i.cliente_uid "
             " AND k.tipo = 'comissao' AND k.status NOT IN ('estornada','cancelada')) AS pagos "
-            "FROM parceiro_indicados i JOIN profiles pr ON pr.id = i.cliente_uid WHERE i.parceiro_uid = ?",
+            f"FROM {INDICADOS} i LEFT JOIN profiles pr ON pr.id = i.cliente_uid WHERE i.parceiro_uid = ?",
             (uid,)).fetchall()
         agora = _agora()
         cont = {"indicados": len(cli), "testando": 0, "pagando": 0, "pararam": 0, "so_cadastro": 0}
@@ -555,17 +556,20 @@ def parceiros_cadastro(body: dict = Body(...), authorization: str | None = Heade
             raise HTTPException(409, "O programa não está aceitando parceiros novos agora.")
         if conn.execute("SELECT 1 FROM parceiros WHERE uid = ?", (uid,)).fetchone():
             return {"ok": True, "ja": True}
-        if conn.execute("SELECT 1 FROM parceiros WHERE cpf = ?", (cpf,)).fetchone():
-            raise HTTPException(409, "Este CPF já está cadastrado em outra conta. Fale com o PouPou.")
         codigo = _DEP["ref_code"](conn, uid)
         if not codigo:
             raise HTTPException(500, "Não consegui criar o seu código. Tente de novo.")
         from api import recrutadores   # tarde de propósito: recrutadores importa este módulo
         campanha, veio = recrutadores.tabelas_ok(conn), None
         with _transacao(conn):   # o parceiro e quem trouxe ele gravam JUNTOS: ou os dois, ou nenhum
-            conn.execute("INSERT INTO parceiros (uid, codigo, nome, cpf, pix_tipo, pix_chave, termos_versao) "
-                         "VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT (uid) DO NOTHING",
-                         (uid, codigo, nome, cpf, tipo, chave, TERMOS_VERSAO))
+            conn.execute("SELECT 1 FROM profiles WHERE id = ? FOR UPDATE", (uid,))   # toques juntos: um de cada vez
+            if conn.execute("SELECT 1 FROM parceiros WHERE uid = ?", (uid,)).fetchone():
+                return {"ok": True, "ja": True}
+            novo = conn.execute("INSERT INTO parceiros (uid, codigo, nome, cpf, pix_tipo, pix_chave, termos_versao) "
+                                "VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT (cpf) DO NOTHING",
+                                (uid, codigo, nome, cpf, tipo, chave, TERMOS_VERSAO))
+            if novo.rowcount == 0:
+                raise HTTPException(409, "Este CPF já está cadastrado em outra conta. Fale com o PouPou.")
             if campanha:
                 veio = recrutadores.concluir(conn, uid, body.get("recrutador"))
         _log(conn, "cadastro", uid, quem=uid, termos=TERMOS_VERSAO, pix_tipo=tipo)
@@ -658,7 +662,7 @@ def admin_parceiros(authorization: str | None = Header(None)):
         c = cfg(conn)
         ps = conn.execute(
             "SELECT p.*, u.email, "
-            "(SELECT COUNT(*) FROM parceiro_indicados i WHERE i.parceiro_uid = p.uid) AS indicados, "
+            f"(SELECT COUNT(*) FROM {INDICADOS} i WHERE i.parceiro_uid = p.uid) AS indicados, "
             "(SELECT COUNT(DISTINCT cliente_uid) FROM parceiro_comissoes k WHERE k.parceiro_uid = p.uid "
             " AND k.tipo = 'comissao' AND k.status NOT IN ('estornada','cancelada')) AS pagantes "
             "FROM parceiros p LEFT JOIN auth.users u ON u.id = p.uid ORDER BY p.criado_em DESC").fetchall()
@@ -714,7 +718,7 @@ def admin_parceiro_ficha(uid: str, authorization: str | None = Header(None)):
             raise HTTPException(404, "Parceiro não encontrado")
         cli = conn.execute(
             "SELECT i.cliente_uid, i.vinculado_em, u.email, pr.plano, pr.plano_expira_em, pr.mp_status "
-            "FROM parceiro_indicados i LEFT JOIN auth.users u ON u.id = i.cliente_uid "
+            f"FROM {INDICADOS} i LEFT JOIN auth.users u ON u.id = i.cliente_uid "
             "LEFT JOIN profiles pr ON pr.id = i.cliente_uid WHERE i.parceiro_uid = ?::uuid "
             "ORDER BY i.vinculado_em DESC", (uid,)).fetchall()
         com = conn.execute(

@@ -153,6 +153,14 @@ def coletar_mercado(conn, cfg: dict, sementes: list[str], **opts) -> tuple[int, 
         descarregar()   # nada do lote se perde se o coletor quebrar no meio
 
     conn.commit()
+    # esgotado na loja sai do app agora (o histórico fica); volta sozinho quando tiver de novo
+    fora = getattr(coletor, "esgotados", {}).values()
+    n_fora = database.tirar_esgotados(
+        conn, mercado_id,
+        eans=[i.ean for i in fora if not isinstance(i, ItemPerecivel) and i.ean not in vistos],
+        cods=[i.cod_interno for i in fora if isinstance(i, ItemPerecivel) and i.cod_interno not in vistos_per])
+    if n_fora:
+        log.info("[%s] %d itens esgotados tirados do app.", cfg["slug"], n_fora)
     if n_pereciveis:
         log.info("[%s] + %d perecíveis (frescos/por peso, sem EAN) na tabela à parte.",
                  cfg["slug"], n_pereciveis)

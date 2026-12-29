@@ -4,7 +4,7 @@
    - estáticos do app (ícones/logos/manifest): cache primeiro (rápido, atualiza em 2º plano);
    - resto (API dinâmica: /cesta, /buscar, /mercados…): NÃO intercepta — vai direto pela rede
      (preços sempre frescos, sem quebrar auth). Também nunca mexe em origens externas (Supabase/CDN). */
-const CACHE = "poupou-v7";   // mudar a versão faz os celulares descartarem a cópia antiga
+const CACHE = "poupou-v8";   // mudar a versão faz os celulares descartarem a cópia antiga
 const NAV_TIMEOUT = 2500;   // ms: tempo máx. esperando a rede antes de cair pro cache
 const SHELL = ["/", "/manifest.webmanifest", "/vendor/supabase.js",
                "/icons/icon-v2-192.png", "/icons/icon-v2-512.png"];
@@ -77,6 +77,7 @@ self.addEventListener("push", (e) => {
     data: { url: d.url || "/" },
     vibrate: [80, 40, 80],
     tag: d.tag || "poupou",
+    renotify: true,   // trocou a anterior? toca e vibra de novo, em vez de entrar em silêncio
   }));
 });
 self.addEventListener("notificationclick", (e) => {

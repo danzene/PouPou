@@ -34,6 +34,7 @@ class ItemColeta:
     preco_de: float | None = None     # preço "de" (antes do desconto), quando em promoção
     desconto_pct: int | None = None   # % de desconto anunciado no site (quando houver)
     oferta_tipo: str | None = None    # 'fidelidade' (exige cartão/app) | 'oferta' (pra todos) | None
+    esgotado: bool = False            # a loja mostra o preço, mas não tem pra vender
 
 
 @dataclass
@@ -54,6 +55,7 @@ class ItemPerecivel:
     preco_de: float | None = None     # preço "de" (antes do desconto), quando em promoção
     desconto_pct: int | None = None   # % de desconto anunciado no site
     oferta_tipo: str | None = None    # 'fidelidade' (exige cartão/app) | 'oferta' (pra todos) | None
+    esgotado: bool = False            # a loja mostra o preço, mas não tem pra vender
 
 
 def chave_dedup(item) -> str:

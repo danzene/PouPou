@@ -111,7 +111,7 @@ def painel(conn) -> dict:
         return {"disponivel": False, "recrutadores": []}
     clientes = {str(r["uid"]): int(r["n"]) for r in conn.execute(
         _ASSINANTES + " SELECT parceiro_uid AS uid, COUNT(*) AS n FROM (SELECT parceiro_uid, cliente_uid FROM ass "
-        "UNION SELECT i.parceiro_uid, i.cliente_uid FROM parceiro_indicados i "
+        f"UNION SELECT i.parceiro_uid, i.cliente_uid FROM {P.INDICADOS} i "
         "JOIN recrutador_motoqueiros m ON m.uid = i.parceiro_uid) t GROUP BY parceiro_uid").fetchall()}
     assinantes = {str(r["uid"]): r for r in conn.execute(
         _ASSINANTES + " SELECT a.parceiro_uid AS uid, COUNT(*) AS n, "

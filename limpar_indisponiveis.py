@@ -11,8 +11,8 @@ incompleta/quebrada, o corte é o teto absoluto de LIMITE_DIAS (3): nenhum preç
 confirmação passa disso no app; se a coleta parar de vez, o mercado some do app e a
 saúde da coleta no /gestao mostra o problema.
 
-O histórico (`precos`, `pereciveis_hist`) não é tocado; se o produto voltar ao site, a
-próxima coleta o recoloca sozinha.
+O histórico (`precos`, `pereciveis_hist`) não perde nada (só ganha o último dia em que o item
+foi visto); se o produto voltar ao site, a próxima coleta o recoloca sozinha.
 
 Uso:
     python limpar_indisponiveis.py        # N = 1,5 dia (36h)
@@ -74,9 +74,7 @@ def main(argv: list[str]) -> int:
             log.info("[%s] só %d de %d confirmados em 24h -> coleta incompleta; só tiro o que "
                      "passou de %g dias", m["slug"], f, n, LIMITE_DIAS)
         for tabela in ("precos_atual", "pereciveis"):
-            cur = conn.execute(f"DELETE FROM {tabela} WHERE mercado_id = ? AND coletado_em < ?",
-                               (m["id"], corte))
-            k = cur.rowcount or 0
+            k = database.tirar_do_app(conn, tabela, "mercado_id = ? AND coletado_em < ?", (m["id"], corte))
             removidos += k
             if k:
                 log.info("[%s] %s: %d itens sem ver há +%g dias removidos",

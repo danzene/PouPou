@@ -9,9 +9,9 @@ REM Descoberta de catalogo dos VTEX (freshness fica por conta do refrescar_preco
 REM VIP/Tenda saíram daqui: viraram tarefa PROPRIA (coleta_vip.bat, 3x/dia) porque, no fim
 REM desta fila, ficavam horas atrás dos VTEX lentos e quase nunca eram alcançados.
 ".venv\Scripts\python.exe" coletar.py savegnago covabra atacadao oba
-".venv\Scripts\python.exe" notificar_alertas.py
 REM Manutencao diaria: poda historico (90 dias) + VACUUM. Roda por ultimo.
 ".venv\Scripts\python.exe" manutencao.py
 REM CONFERIDOR (auto-cura): amostra ao vivo x banco e SINCRONIZA na hora as diferencas,
-REM pra garantir que o app nao fica diferente do site. Loga tudo em dados\conferencia.log.
-".venv\Scripts\python.exe" conferir_precos.py --corrigir > dados\conferencia.log 2>&1
+REM pra garantir que o app nao fica diferente do site. Os mercados vao escritos: sem eles entraria
+REM o Pague Menos, que so pode ser acessado pela nuvem. Loga tudo em dados\conferencia.log.
+".venv\Scripts\python.exe" conferir_precos.py --corrigir savegnago covabra atacadao oba > dados\conferencia.log 2>&1

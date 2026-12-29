@@ -1,8 +1,8 @@
 name: Coleta VTEX completa (nuvem)
 
 # Crawl COMPLETO dos VTEX (Savegnago, Covabra, Atacadao, Oba) - descobre produtos novos.
-# E o crawl pesado, 1x/dia. Depois: conferidor (auto-cura).
-# Era a tarefa MercadoBarato-Rapidos do PC.
+# E o crawl pesado, 1x/dia. Depois: compactacao, equivalencias e conferidor (auto-cura), que
+# rodam mesmo se um mercado falhar - e a rodada termina com erro, para o GitHub avisar.
 
 on:
   # horario: quem dispara e o pg_cron do Supabase (supabase/agendador.sql) -
@@ -20,7 +20,8 @@ jobs:
     with:
       timeout: 330
       comandos: |
-        python coletar.py savegnago covabra atacadao oba
+        python coletar.py savegnago covabra atacadao oba || FALHOU=1
         python manutencao.py || echo "::warning::compactacao falhou (segue)"
         python agrupar_equivalentes.py || echo "::warning::equivalencias falharam (segue com as de ontem)"
         python conferir_precos.py --corrigir || echo "::warning::conferidor achou divergencias (ver log)"
+        exit ${FALHOU:-0}

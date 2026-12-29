@@ -29,6 +29,11 @@ def tabela_historico() -> str:
     return "precos_hist" if _pg_dsn() else "precos"
 
 
+# O Savegnago põe R$ 9,50 em tudo que acabou, até em uísque de R$ 799 (29/12/2026: 808 dos 810 produtos a esse preço
+# estavam sem estoque na loja). Fica guardado no histórico, mas não entra em gráfico nem em média.
+SEM_PRECO_FALSO = "NOT (preco = 9.5 AND mercado_id = (SELECT id FROM mercados WHERE slug = 'savegnago'))"
+
+
 class _PgConn:
     """Deixa o código que fala 'SQLite' (placeholders '?', row['coluna'], conn.execute)
     rodar sobre Postgres/Supabase SEM reescrever as queries. Traduz '?'->'%s' (escapando
@@ -232,7 +237,8 @@ def upsert_mercado(
     cor_badge: str | None = None,
     loja_ref: str | None = None,
 ) -> int:
-    """Insere/atualiza um mercado e devolve seu id."""
+    """Insere/atualiza um mercado e devolve seu id. `ativo` só vale na criação: depois quem
+    liga e desliga é a gestão (a coleta religava o mercado que o dono tinha desligado)."""
     conn.execute(
         """
         INSERT INTO mercados (slug, nome, url_base, plataforma, cidade, ativo,
@@ -243,7 +249,6 @@ def upsert_mercado(
             url_base = excluded.url_base,
             plataforma = excluded.plataforma,
             cidade = excluded.cidade,
-            ativo = excluded.ativo,
             logo_url = excluded.logo_url,
             cor_badge = excluded.cor_badge,
             loja_ref = excluded.loja_ref
@@ -275,13 +280,16 @@ _SQL_UPSERT_PRODUTO = """
             END,
             marca         = COALESCE(produtos.marca, excluded.marca),
             categoria     = COALESCE(produtos.categoria, excluded.categoria),
-            unidade       = COALESCE(excluded.unidade, produtos.unidade),
+            -- unidade e quantidade andam juntas (a de um mercado com a do outro dava "10 kg" em caixa de 10 cápsulas)
+            unidade       = CASE WHEN produtos.qtd_embalagem IS NULL THEN COALESCE(excluded.unidade, produtos.unidade)
+                                 ELSE COALESCE(produtos.unidade, excluded.unidade) END,
             qtd_embalagem = COALESCE(produtos.qtd_embalagem, excluded.qtd_embalagem),
             imagem_url    = CASE
                 -- o MESMO mercado mandou foto nova (ele troca/apaga a antiga: a do Savegnago
                 -- dava 404 desde out/2026) -> fica a nova. Foto de outro mercado não troca.
                 WHEN excluded.imagem_url IS NOT NULL AND (produtos.imagem_url LIKE ?
                      OR produtos.imagem_url LIKE 'https://static-images.gpa.digital/%'   -- host antigo do GPA, saiu do ar
+                     OR produtos.imagem_url LIKE 'https://io.convertiez.com.br/%'        -- site antigo do Pague Menos
                      OR produtos.imagem_url LIKE '%/None')                              -- Convertiez sem foto (Pague Menos antigo)
                 THEN excluded.imagem_url
                 ELSE COALESCE(produtos.imagem_url, excluded.imagem_url)
@@ -394,21 +402,36 @@ def inserir_preco(
     )
 
 
-def backfill_precos_atual(conn: sqlite3.Connection) -> int:
-    """(Re)constrói precos_atual a partir do último snapshot de cada (ean, mercado) em precos."""
-    conn.execute("DELETE FROM precos_atual")
-    conn.execute(
-        """
-        INSERT INTO precos_atual (ean, mercado_id, preco, preco_por_unidade, origem, coletado_em)
-        SELECT p.ean, p.mercado_id, p.preco, p.preco_por_unidade, p.origem, p.coletado_em
-        FROM precos p
-        JOIN (SELECT ean, mercado_id, MAX(coletado_em) mx FROM precos GROUP BY ean, mercado_id) u
-          ON u.ean = p.ean AND u.mercado_id = p.mercado_id AND u.mx = p.coletado_em
-        """
-    )
-    rebuild_resumo(conn)
+# o histórico só guarda MUDANÇAS: antes de tirar um item do preço de hoje, grava o último dia em que ele foi
+# visto. Sem isso, os dias em que o preço ficou parado sumiam do gráfico quando o produto acabava na loja.
+_ULTIMO_VISTO = {
+    "precos_atual": """INSERT INTO precos (ean, mercado_id, preco, preco_por_unidade, origem, coletado_em)
+        SELECT a.ean, a.mercado_id, a.preco, a.preco_por_unidade, a.origem, a.coletado_em FROM precos_atual a
+        WHERE {cond} AND NOT EXISTS (SELECT 1 FROM precos h WHERE h.ean = a.ean AND h.mercado_id = a.mercado_id
+                                     AND h.coletado_em >= substr(a.coletado_em, 1, 10))""",
+    "pereciveis": """INSERT INTO pereciveis_hist (mercado_id, cod_interno, nome_norm, preco, coletado_em)
+        SELECT a.mercado_id, a.cod_interno, a.nome_norm, a.preco, a.coletado_em FROM pereciveis a
+        WHERE {cond} AND NOT EXISTS (SELECT 1 FROM pereciveis_hist h WHERE h.mercado_id = a.mercado_id
+                                     AND h.cod_interno = a.cod_interno AND h.coletado_em >= substr(a.coletado_em, 1, 10))""",
+}
+
+
+def tirar_do_app(conn: sqlite3.Connection, tabela: str, cond: str, params=()) -> int:
+    """Tira itens do preço de hoje (`precos_atual` ou `pereciveis`); o histórico só ganha o último dia visto."""
+    conn.execute(_ULTIMO_VISTO[tabela].format(cond=cond), params)
+    return conn.execute(f"DELETE FROM {tabela} WHERE {cond}", params).rowcount or 0
+
+
+def tirar_esgotados(conn: sqlite3.Connection, mercado_id: int, eans=(), cods=()) -> int:
+    """A loja disse que acabou: sai do app agora (e volta sozinho quando tiver de novo)."""
+    n = 0
+    for tabela, campo, chaves in (("precos_atual", "ean", list(eans)), ("pereciveis", "cod_interno", list(cods))):
+        for i in range(0, len(chaves), 500):
+            lote = chaves[i:i + 500]
+            n += tirar_do_app(conn, tabela, f"mercado_id = ? AND {campo} IN ({','.join('?' * len(lote))})",
+                              (mercado_id, *lote))
     conn.commit()
-    return int(conn.execute("SELECT COUNT(*) AS n FROM precos_atual").fetchone()["n"])
+    return n
 
 
 def rebuild_resumo(conn: sqlite3.Connection) -> None:
@@ -417,8 +440,10 @@ def rebuild_resumo(conn: sqlite3.Connection) -> None:
     conn.execute(
         """
         UPDATE produtos SET
-            n_mercados  = (SELECT COUNT(*)   FROM precos_atual pa WHERE pa.ean = produtos.ean),
-            menor_preco = (SELECT MIN(preco) FROM precos_atual pa WHERE pa.ean = produtos.ean)
+            n_mercados  = (SELECT COUNT(*)   FROM precos_atual pa JOIN mercados m ON m.id = pa.mercado_id
+                            WHERE pa.ean = produtos.ean AND m.ativo = 1),
+            menor_preco = (SELECT MIN(preco) FROM precos_atual pa JOIN mercados m ON m.id = pa.mercado_id
+                            WHERE pa.ean = produtos.ean AND m.ativo = 1)
         """
     )
     conn.commit()

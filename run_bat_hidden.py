@@ -1,8 +1,7 @@
 """Roda um .bat SEM abrir janela e grava a saida em logs/<nome>.log.
 
-Chamado pelas TAREFAS AGENDADAS via pythonw.exe (que nao abre janela) — abordagem
-confiavel (o coleta_watcher tambem usa pythonw e funciona), no lugar do VBS que dava
-erro no Agendador. A janela do cmd/coletores fica oculta via CREATE_NO_WINDOW.
+Chamado pelas TAREFAS AGENDADAS via pythonw.exe (que nao abre janela). A janela do
+cmd/coletores fica oculta via CREATE_NO_WINDOW.
 
 Uso:  pythonw.exe run_bat_hidden.py "C:\\...\\algum.bat"
 """
@@ -21,9 +20,8 @@ logdir = RAIZ / "logs"
 logdir.mkdir(exist_ok=True)
 logf = logdir / (Path(bat).stem + ".log")
 
-# Rotação simples: o log é 'append' entre execuções e podia crescer sem limite (o refresh
-# do Convertiez loga milhares de requests -> chegou a 226 MB, risco de encher o disco e
-# derrubar a coleta). Se passar de LOG_MAX, guarda o ciclo anterior como .1 e recomeça.
+# Rotação simples: o log é 'append' entre execuções e podia crescer sem limite (já chegou a
+# 226 MB, risco de encher o disco). Se passar de LOG_MAX, guarda o anterior como .1 e recomeça.
 LOG_MAX = 15 * 1024 * 1024
 try:
     if logf.exists() and logf.stat().st_size > LOG_MAX:

@@ -1,0 +1,22 @@
+name: Avisos de preco no celular
+
+# 1x por dia, depois da coleta da manha: avisa quem ligou as notificacoes quando algo da lista baixou
+# (avisar_precos.py). Quem dispara e o pg_cron do Supabase (supabase/agendador.sql).
+
+on:
+  workflow_dispatch: {}
+
+jobs:
+  avisar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      DATABASE_URL: ${{ secrets.DATABASE_URL }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -q -r requirements.txt
+      - run: python avisar_precos.py

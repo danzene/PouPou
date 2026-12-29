@@ -6,7 +6,19 @@
 <meta name="color-scheme" content="light dark">
 <script>(function(){try{var t=localStorage.getItem("mb-theme");if(t)document.documentElement.dataset.theme=t;}catch(e){}})();</script>
 <title>Parceiros PouPou — ganhe dinheiro indicando</title>
-<meta name="description" content="Divulgue o PouPou e ganhe R$ 15 por cliente que assinar: R$ 7 no 1º pagamento, R$ 4 no 2º e R$ 4 no 3º. Pix a cada 15 dias.">
+<meta name="description" content="Divulgue o PouPou e ganhe em dinheiro por cliente que assinar. Pix a cada 15 dias.">
+<link rel="canonical" href="https://poupouapp.com.br/parceiros">
+<!-- foto e texto do link no WhatsApp, Instagram e Facebook -->
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="PouPou">
+<meta property="og:locale" content="pt_BR">
+<meta property="og:title" content="Ganhe dinheiro indicando o PouPou">
+<meta property="og:description" content="Divulgue e receba no Pix por cliente que assinar.">
+<meta property="og:url" content="https://poupouapp.com.br/parceiros">
+<meta property="og:image" content="https://poupouapp.com.br/icons/compartilhar-parceiros.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
 <meta name="theme-color" content="#0fa968">
 <link rel="icon" href="/icons/icon-v2-192.png">
 <link rel="apple-touch-icon" href="/icons/icon-v2-180.png">
@@ -76,6 +88,7 @@
   th{ color:var(--mut); font-weight:600; font-size:13px; }
   td.v{ text-align:right; font-weight:700; white-space:nowrap; }
   .nota{ color:var(--mut); font-size:14px; margin:10px 0 0; }
+  .esqueci{ display:inline-block; margin:8px 0 2px; font-size:14px; }
   .faq details{ background:var(--surface); border:1px solid var(--line); border-radius:13px; padding:13px 15px; margin-bottom:8px; }
   .faq summary{ font-weight:700; cursor:pointer; }
   .faq p{ margin:8px 0 0; color:var(--mut); }
@@ -191,6 +204,7 @@
       <form onsubmit="return entrarEmail(event)">
         <label for="eEmail">E-mail</label><input id="eEmail" type="email" autocomplete="email" required>
         <label for="eSenha">Senha</label><input id="eSenha" type="password" autocomplete="current-password" minlength="6" required>
+        <a class="esqueci" href="/?senha=esqueci" onclick="lsSet('mb_volta','/parceiros|'+Date.now())">Esqueci minha senha</a>
         <div class="erro" id="eErro" role="alert"></div>
         <button class="btn" type="submit" id="eBtn">Entrar</button>
         <p class="nota">Ainda não tem conta com e-mail? <a href="#" onclick="return criarConta()">Criar conta</a></p>

@@ -22,29 +22,37 @@ import os
 import re
 import secrets
 import sqlite3
+import threading
 import time
+from concurrent.futures import ThreadPoolExecutor
 from contextlib import nullcontext
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
+from urllib.parse import urlsplit
 
 import httpx
 from dotenv import load_dotenv
-from fastapi import Body, FastAPI, Header, HTTPException, Request, Response
+from fastapi import Body, FastAPI, Header, HTTPException, Query, Request, Response
 from fastapi.concurrency import run_in_threadpool
+from fastapi.exception_handlers import http_exception_handler
 from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse
+from starlette.datastructures import MutableHeaders
+from starlette.exceptions import HTTPException as ErroHTTP
 
 from analise import normalizar
 from analise.ranking import _unaccent, buscar_com_tipos
 from db import database
-from api import parceiros, recrutadores
+from api import paginas, parceiros, recrutadores
 
 load_dotenv()
 RAIZ = Path(__file__).resolve().parent.parent
 FRONT = RAIZ / "front" / "index.html"
 LOGOS_DIR = RAIZ / "front" / "logos"
+SUPABASE_URL = os.getenv("SUPABASE_URL", "https://ijtnozcomqzxfaidurso.supabase.co").rstrip("/")
 
-app = FastAPI(title="Comparador de Preços — RM Campinas", version="0.5")
+# sem /docs, /redoc e /openapi.json: a lista de endereços do servidor não é pública
+app = FastAPI(title="Comparador de Preços — RM Campinas", version="0.5", docs_url=None, redoc_url=None, openapi_url=None)
 app.add_middleware(GZipMiddleware, minimum_size=1000)   # fora da Vercel ninguém garante a compressão
 
 
@@ -68,284 +76,47 @@ class _SemWww:
 app.add_middleware(_SemWww)
 
 
-# ===================== COLETA NA NUVEM (Pague Menos, IP no Brasil) =====================
-# O Pague Menos bloqueia IP de fora do BR. Este servidor (Vercel gru1/SP) tem IP brasileiro
-# e PASSA, então a coleta roda AQUI, uma leva pequena por chamada (cabe nos 60s do Vercel).
-# Um disparador externo (GitHub Actions) bate nestes endpoints em sequência — ele nunca fala
-# com o Pague Menos, só com a gente, então não sofre o bloqueio geográfico.
-_COLETA_PM_SLUG = "superpaguemenos"
+class _Protecao:
+    """Proteções do navegador em toda resposta: nenhum outro site abre o PouPou dentro dele (clique enganado), só HTTPS,
+    e o navegador não "adivinha" tipo de arquivo. Na gestão e no painel do parceiro (dinheiro e CPF), também só entra
+    código do próprio site; no app isso fica de fora porque a medição dos anúncios (Google e Meta) carrega de fora."""
+    FIXOS = {"X-Content-Type-Options": "nosniff", "X-Frame-Options": "SAMEORIGIN",
+             "Referrer-Policy": "strict-origin-when-cross-origin", "Strict-Transport-Security": "max-age=31536000",
+             "Permissions-Policy": "camera=(), geolocation=(), microphone=()"}
+    BASE = "object-src 'none'; base-uri 'self'; frame-ancestors 'self'"
+
+    def __init__(self, app):
+        self.app = app
+        self.fechada = ("default-src 'self'; script-src 'self' 'unsafe-inline'; "
+                        "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; "
+                        f"img-src 'self' data: https:; connect-src 'self' {SUPABASE_URL}; form-action 'self'; " + self.BASE)
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] != "http":
+            return await self.app(scope, receive, send)
+
+        async def envia(msg):
+            if msg["type"] == "http.response.start":
+                h = MutableHeaders(scope=msg)
+                for k, v in self.FIXOS.items():
+                    h.setdefault(k, v)
+                h.setdefault("Content-Security-Policy", self.fechada if scope["path"] in ("/gestao", "/parceiros") else self.BASE)
+            await send(msg)
+        await self.app(scope, receive, envia)
 
 
-def _coleta_pm_token_ok(conn, token: str | None) -> bool:
-    """O token esperado fica na tabela app_config (chave='coleta_token'). Vercel e o disparador
-    (GitHub) leem o MESMO banco, então compartilham o segredo sem precisar de env em dois lugares.
-    Quem não tem acesso ao banco não consegue o token -> não dispara coleta pelo nosso servidor."""
-    if not token:
-        return False
-    try:
-        row = conn.execute("SELECT valor FROM app_config WHERE chave = ?",
-                           ("coleta_token",)).fetchone()
-    except Exception:  # noqa: BLE001  (tabela ainda não existe)
-        return False
-    esperado = (row["valor"] if row else "") or ""
-    return bool(esperado) and hmac.compare_digest(token, esperado)
+app.add_middleware(_Protecao)
 
 
-def _pm_upsert_item(conn, mid: int, item, agora: str) -> None:
-    """Grava um item coletado (mesma lógica do coletar.py): perecível -> tabela pereciveis;
-    industrializado -> produto + preço + registra a URL em `links` (pra o refresh reachá-lo)."""
-    from coletores.base import ItemColeta, ItemPerecivel
-    if isinstance(item, ItemPerecivel):
-        database.upsert_perecivel(
-            conn, mercado_id=mid, cod_interno=item.cod_interno, nome=item.nome,
-            preco=item.preco, unidade=item.unidade, imagem_url=item.imagem_url,
-            url=item.url, coletado_em=agora, so_no_site=item.so_no_site,
-            preco_de=item.preco_de, desconto_pct=item.desconto_pct,
-            oferta_tipo=item.oferta_tipo)
-    elif isinstance(item, ItemColeta):
-        medida = normalizar.extrair_medida(item.nome)
-        ppu, _ = normalizar.preco_por_unidade(item.preco, medida)
-        database.upsert_produto(
-            conn, ean=item.ean, nome=item.nome, marca=item.marca, categoria=item.categoria,
-            unidade=(medida.unidade if medida else item.unidade),
-            qtd_embalagem=(medida.qtd_base if medida else None), imagem_url=item.imagem_url)
-        database.inserir_preco(
-            conn, ean=item.ean, mercado_id=mid, preco=item.preco, preco_por_unidade=ppu,
-            coletado_em=agora, so_no_site=item.so_no_site, preco_de=item.preco_de,
-            desconto_pct=item.desconto_pct, oferta_tipo=item.oferta_tipo)
-        if item.url:
-            database.upsert_link(conn, ean=item.ean, mercado_id=mid, url=item.url,
-                                 atualizado_em=agora)
+@app.exception_handler(ErroHTTP)
+async def _erro_http(request: Request, exc: ErroHTTP):
+    """Endereço errado aberto no navegador: página do PouPou com o caminho de volta, no lugar do "Not Found"."""
+    if exc.status_code == 404 and request.method == "GET" and "text/html" in request.headers.get("accept", ""):
+        return HTMLResponse((RAIZ / "front" / "404.html").read_text(encoding="utf-8"), 404, headers={"Cache-Control": "no-store"})
+    return await http_exception_handler(request, exc)
 
-
-@app.get("/cron/pm-batch")
-def cron_pm_batch(x_coleta_token: str | None = Header(None)):
-    """Coleta UMA leva (~30 produtos) do Pague Menos a partir deste servidor (IP no Brasil).
-    O cursor (posição no catálogo) fica no banco e roda sozinho a cada chamada — cobre o
-    catálogo inteiro em várias chamadas e segue reatualizando."""
-    from coletores.convertiez import BloqueioDetectado, ColetorConvertiez
-
-    LEVA, DELAY = 30, 0.3
-    conn = _conn()
-    try:
-        if not _coleta_pm_token_ok(conn, x_coleta_token):
-            raise HTTPException(status_code=401, detail="token inválido")
-        m = conn.execute("SELECT id, nome, url_base FROM mercados WHERE slug = ?",
-                         (_COLETA_PM_SLUG,)).fetchone()
-        if not m:
-            raise HTTPException(status_code=500, detail="mercado não existe")
-        mid = m["id"]
-        conn.execute("CREATE TABLE IF NOT EXISTS coleta_cursor ("
-                     "mercado_id integer PRIMARY KEY, pos integer NOT NULL DEFAULT 0, "
-                     "atualizado_em text)")
-        total = conn.execute(
-            "SELECT (SELECT count(*) FROM links WHERE mercado_id=? AND url IS NOT NULL) + "
-            "(SELECT count(*) FROM pereciveis WHERE mercado_id=? AND url IS NOT NULL) AS t",
-            (mid, mid)).fetchone()["t"]
-        if not total:
-            return {"ok": True, "feitos": 0, "total": 0, "obs": "sem URLs conhecidas"}
-        crow = conn.execute("SELECT pos FROM coleta_cursor WHERE mercado_id = ?", (mid,)).fetchone()
-        pos = (crow["pos"] if crow else 0) % total
-        rows = conn.execute(
-            "SELECT url FROM ("
-            "  SELECT url FROM links WHERE mercado_id=? AND url IS NOT NULL "
-            "  UNION SELECT url FROM pereciveis WHERE mercado_id=? AND url IS NOT NULL"
-            ") q ORDER BY url LIMIT ? OFFSET ?", (mid, mid, LEVA, pos)).fetchall()
-        urls = [r["url"] for r in rows]
-
-        col = ColetorConvertiez(slug=_COLETA_PM_SLUG, nome=m["nome"], url_base=m["url_base"],
-                                delay=DELAY, contato="contato@poupou.app")
-        base = col.url_base
-        agora = datetime.now(timezone.utc).isoformat()
-        feitos = bloqueado = 0
-        with httpx.Client(headers=col._headers(), timeout=col.timeout,
-                          follow_redirects=True) as client:
-            for u in urls:
-                href = u[len(base):] if u.startswith(base) else u
-                try:
-                    item = col._produto(client, href, None)
-                except BloqueioDetectado:
-                    bloqueado = 1
-                    break
-                except Exception:  # noqa: BLE001
-                    continue
-                if item is None:
-                    continue
-                _pm_upsert_item(conn, mid, item, agora)
-                feitos += 1
-        # só avança o cursor se NÃO bloqueou (bloqueou -> repete a mesma fatia na próxima)
-        novo = pos if bloqueado else (pos + LEVA) % total
-        conn.execute(
-            "INSERT INTO coleta_cursor (mercado_id, pos, atualizado_em) VALUES (?, ?, ?) "
-            "ON CONFLICT (mercado_id) DO UPDATE SET pos = excluded.pos, "
-            "atualizado_em = excluded.atualizado_em", (mid, novo, agora))
-        return {"ok": True, "feitos": feitos, "de": pos, "para": novo,
-                "total": total, "bloqueado": bool(bloqueado)}
-    finally:
-        conn.close()
-
-
-@app.get("/cron/pm-lista")
-def cron_pm_lista(x_coleta_token: str | None = Header(None)):
-    """Refresh do Pague Menos PELA LISTAGEM: cada página de departamento traz ~40 produtos
-    com preço, então ~450 páginas cobrem o catálogo (vs ~20 mil páginas de produto no
-    pm-batch). Atualiza só produtos já conhecidos (URL -> EAN via `links`); item por peso
-    e descoberta de novos seguem no pm-batch/pm-descobrir. Cursor 'depto:pagina' no
-    app_config; 'volta'=True quando fecha o ciclo de todos os departamentos."""
-    from coletores.convertiez import (DEPARTAMENTOS, BloqueioDetectado, ColetorConvertiez,
-                                      extrair_listagem)
-
-    PAGINAS, ORCAMENTO_S, DELAY = 8, 35.0, 0.3   # cabe folgado no maxDuration=60 do Vercel
-    conn = _conn()
-    try:
-        if not _coleta_pm_token_ok(conn, x_coleta_token):
-            raise HTTPException(status_code=401, detail="token inválido")
-        m = conn.execute("SELECT id, nome, url_base FROM mercados WHERE slug = ?",
-                         (_COLETA_PM_SLUG,)).fetchone()
-        if not m:
-            raise HTTPException(status_code=500, detail="mercado não existe")
-        mid = m["id"]
-        row = conn.execute("SELECT valor FROM app_config WHERE chave = 'pm_lista_cursor'").fetchone()
-        try:
-            i, p = (int(x) for x in (row["valor"] if row else "0:1").split(":"))
-        except ValueError:
-            i, p = 0, 1
-        if not (0 <= i < len(DEPARTAMENTOS)) or p < 1:
-            i, p = 0, 1
-
-        col = ColetorConvertiez(slug=_COLETA_PM_SLUG, nome=m["nome"], url_base=m["url_base"],
-                                delay=DELAY, contato="contato@poupou.app")
-        base = col.url_base
-        agora = datetime.now(timezone.utc).isoformat()
-        t0 = time.monotonic()
-        paginas = lidos = gravados = 0
-        bloqueado = volta = False
-        with httpx.Client(headers=col._headers(), timeout=col.timeout,
-                          follow_redirects=True) as client:
-            while paginas < PAGINAS and time.monotonic() - t0 < ORCAMENTO_S:
-                try:
-                    resp = col._get(client, f"{base}/{DEPARTAMENTOS[i]}/?p={p}")
-                except BloqueioDetectado:
-                    bloqueado = True
-                    break
-                if resp is None or (resp.status_code != 200 and resp.status_code != 404):
-                    break   # falha pontual: não avança o cursor, repete na próxima chamada
-                paginas += 1
-                # 404 = passou da última página (o site não devolve página vazia)
-                itens = extrair_listagem(resp.text) if resp.status_code == 200 else []
-                if not itens:   # passou da última página do departamento -> próximo
-                    i, p = i + 1, 1
-                    if i >= len(DEPARTAMENTOS):
-                        i, volta = 0, True
-                        break
-                    continue
-                lidos += len(itens)
-                por_url = {base + it["href"]: it for it in itens}
-                marcas = ",".join("?" * len(por_url))
-                conhecidos = conn.execute(
-                    "SELECT l.url, l.ean, pr.nome_canonico AS nome, pa.so_no_site FROM links l "
-                    "JOIN produtos pr ON pr.ean = l.ean "
-                    "LEFT JOIN precos_atual pa ON pa.ean = l.ean AND pa.mercado_id = l.mercado_id "
-                    f"WHERE l.mercado_id = ? AND l.url IN ({marcas})",
-                    (mid, *por_url)).fetchall()
-                for r in conhecidos:
-                    it = por_url[r["url"]]
-                    ppu, _ = normalizar.preco_por_unidade(it["preco"], normalizar.extrair_medida(r["nome"]))
-                    database.inserir_preco(
-                        conn, ean=r["ean"], mercado_id=mid, preco=it["preco"], preco_por_unidade=ppu,
-                        coletado_em=agora, so_no_site=bool(r["so_no_site"]),
-                        preco_de=it["preco_de"], desconto_pct=it["desconto_pct"])
-                    gravados += 1
-                p += 1
-        conn.execute(
-            "INSERT INTO app_config (chave, valor) VALUES ('pm_lista_cursor', ?) "
-            "ON CONFLICT (chave) DO UPDATE SET valor = excluded.valor", (f"{i}:{p}",))
-        return {"ok": True, "paginas": paginas, "lidos": lidos, "gravados": gravados,
-                "cursor": f"{DEPARTAMENTOS[i]}:{p}", "volta": volta, "bloqueado": bloqueado}
-    finally:
-        conn.close()
-
-
-@app.get("/cron/pm-descobrir")
-def cron_pm_descobrir(x_coleta_token: str | None = Header(None)):
-    """Descobre produtos NOVOS do Pague Menos: lê o sitemap (poucas requisições), acha URLs que
-    ainda não estão no banco e coleta uma leva delas (limitada, pra ser gentil). Uma vez no banco,
-    o refresh diário passa a mantê-las frescas. Chamar 1x/dia."""
-    from coletores.convertiez import BloqueioDetectado, ColetorConvertiez
-
-    LEVA_DESC, DELAY = 20, 0.3
-    conn = _conn()
-    try:
-        if not _coleta_pm_token_ok(conn, x_coleta_token):
-            raise HTTPException(status_code=401, detail="token inválido")
-        m = conn.execute("SELECT id, nome, url_base FROM mercados WHERE slug = ?",
-                         (_COLETA_PM_SLUG,)).fetchone()
-        if not m:
-            raise HTTPException(status_code=500, detail="mercado não existe")
-        mid = m["id"]
-        # URLs já TENTADAS (deram item OU vieram vazias): marcamos pra NÃO re-tentar todo dia —
-        # muitas URLs do sitemap são variantes de um EAN já conhecido ou páginas fora de estoque
-        # que voltam None. Sem isso o "backlog" nunca drenava. Assim cada URL é tentada 1x.
-        conn.execute("CREATE TABLE IF NOT EXISTS coleta_url_vista ("
-                     "mercado_id integer, url text, vista_em text, PRIMARY KEY (mercado_id, url))")
-        col = ColetorConvertiez(slug=_COLETA_PM_SLUG, nome=m["nome"], url_base=m["url_base"],
-                                delay=DELAY, contato="contato@poupou.app")
-        base = col.url_base
-        agora = datetime.now(timezone.utc).isoformat()
-        known = set()
-        for r in conn.execute("SELECT url FROM links WHERE mercado_id=? AND url IS NOT NULL", (mid,)):
-            known.add(r["url"])
-        for r in conn.execute("SELECT url FROM pereciveis WHERE mercado_id=? AND url IS NOT NULL", (mid,)):
-            known.add(r["url"])
-        for r in conn.execute("SELECT url FROM coleta_url_vista WHERE mercado_id=?", (mid,)):
-            known.add(r["url"])
-        novos_coletados = bloqueado = 0
-        with httpx.Client(headers=col._headers(), timeout=col.timeout,
-                          follow_redirects=True) as client:
-            try:
-                sitemap = col._urls_sitemap(client)
-            except BloqueioDetectado:
-                return {"ok": False, "bloqueado": True, "obs": "bloqueio ao ler sitemap"}
-            if not sitemap:
-                return {"ok": True, "sitemap_total": 0, "obs": "sitemap vazio/indisponível"}
-            novos = [u for u in sitemap if u not in known]
-            for u in novos[:LEVA_DESC]:
-                href = u[len(base):] if u.startswith(base) else u
-                try:
-                    item = col._produto(client, href, None)
-                except BloqueioDetectado:
-                    bloqueado = 1
-                    break
-                except Exception:  # noqa: BLE001
-                    item = None
-                if item is not None:
-                    _pm_upsert_item(conn, mid, item, agora)
-                    novos_coletados += 1
-                # marca a URL como TENTADA (com item ou vazia) pra não re-tentar amanhã
-                conn.execute("INSERT INTO coleta_url_vista (mercado_id, url, vista_em) "
-                             "VALUES (?, ?, ?) ON CONFLICT (mercado_id, url) DO NOTHING",
-                             (mid, u, agora))
-        return {"ok": True, "sitemap_total": len(sitemap), "conhecidos": len(known),
-                "novos_no_sitemap": len(novos), "novos_coletados": novos_coletados,
-                "bloqueado": bool(bloqueado)}
-    finally:
-        conn.close()
-
-
-@app.get("/cron/pm-finalizar")
-def cron_pm_finalizar(x_coleta_token: str | None = Header(None)):
-    """Reconstrói o resumo (chamar UMA vez ao fim da rodada diária)."""
-    conn = _conn()
-    try:
-        if not _coleta_pm_token_ok(conn, x_coleta_token):
-            raise HTTPException(status_code=401, detail="token inválido")
-        database.rebuild_resumo(conn)
-        return {"ok": True}
-    finally:
-        conn.close()
 
 # ---- Auth (Supabase): valida o Bearer token e diz QUEM é o usuário + se é premium ----
-SUPABASE_URL = os.getenv("SUPABASE_URL", "https://ijtnozcomqzxfaidurso.supabase.co").rstrip("/")
 SUPABASE_ANON = os.getenv(
     "SUPABASE_ANON_KEY",
     "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImlqdG5vemNvbXF6"
@@ -553,10 +324,14 @@ def _historico_agregado(series: dict[str, dict], atuais: set[str]) -> list[dict]
                 for m, s in series.items() for p in s["pontos"])
     ultimo_dia = {m: max(str(p["coletado_em"])[:10] for p in s["pontos"])
                   for m, s in series.items() if s["pontos"]}
+    # quem parou de vender sai da conta no dia SEGUINTE ao último visto, mesmo que nada mais mude nesse dia
+    dias = {e[0][:10] for e in ev}
+    saidas = {(datetime.fromisoformat(d) + timedelta(days=1)).strftime("%Y-%m-%d")
+              for m, d in ultimo_dia.items() if m not in atuais}
     ult: dict[str, float] = {}
     out: dict[str, tuple[float, float]] = {}
     i = 0
-    for d in sorted({e[0][:10] for e in ev}):
+    for d in sorted(dias | {d for d in saidas if d < max(dias, default="")}):
         while i < len(ev) and ev[i][0][:10] == d:
             ult[ev[i][1]] = ev[i][2]
             i += 1
@@ -632,6 +407,84 @@ def _registra_evento(conn, payment_id, topico, status, uid, plano_id, valor, raw
     return getattr(cur, "rowcount", 0) != 0
 
 
+def _data_utc(v) -> datetime | None:
+    """Data do banco (Postgres devolve datetime; o SQLite, texto) sempre com fuso; None se vazia ou ilegível."""
+    if isinstance(v, str):
+        try:
+            v = datetime.fromisoformat(v)
+        except ValueError:
+            return None
+    return v.replace(tzinfo=timezone.utc) if v and v.tzinfo is None else (v or None)
+
+
+def _validade(conn, uid) -> datetime | None:
+    r = conn.execute("SELECT plano_expira_em FROM profiles WHERE id = ?", (uid,)).fetchone()
+    return _data_utc(r["plano_expira_em"]) if r else None
+
+
+def _e_assinatura(pay: dict) -> bool:
+    """O pagamento é uma cobrança da assinatura que renova sozinha no cartão?"""
+    ext = (pay.get("external_reference") or "").split(":")
+    return (ext[2] if len(ext) > 2 else "") != "parcelado" and (
+        (pay.get("point_of_interaction") or {}).get("type") == "SUBSCRIPTIONS"
+        or pay.get("operation_type") == "recurring_payment"
+        or bool((pay.get("metadata") or {}).get("preapproval_id")))
+
+
+def _assinatura_do_pagamento(pay: dict) -> str | None:
+    """Id da assinatura (preapproval) que gerou esta cobrança; o Mercado Pago manda nos dois lugares."""
+    return ((pay.get("metadata") or {}).get("preapproval_id")
+            or ((pay.get("point_of_interaction") or {}).get("transaction_data") or {}).get("subscription_id") or None)
+
+
+def _bonus_do_pagamento(pay: dict, plano_id: str) -> int:
+    """Bônus do Pix anual, em dias: só com ref nova ":pix" e pago de fato no Pix. Vale o bônus gravado no pedido (o que
+    a pessoa viu), com teto fixo; mudar BONUS_PIX_ANUAL_DIAS só afeta pedidos novos."""
+    ext = (pay.get("external_reference") or "").split(":")
+    if plano_id != "anual" or len(ext) < 4 or ext[2] != "pix" or _forma_pagamento(pay, _e_assinatura(pay)) != "pix":
+        return 0
+    try:
+        return max(0, min(int(ext[3]), BONUS_PIX_MAX_DIAS))
+    except ValueError:
+        return 0
+
+
+def _fim_sem(conn, uid, payment_id) -> datetime | None:
+    """Até quando vai o PouPou+ se o pagamento `payment_id` for desfeito. Refaz a fila dos pagamentos (cada um começa
+    quando o anterior acaba) e tira só os dias dele que ainda não passaram: o que foi pago nos outros e os meses ganhos na
+    indicação ficam. None = nada a tirar (esse pagamento não deu dias, ou já foi desfeito)."""
+    atual, agora, fim, sobra = _validade(conn, uid), datetime.now(timezone.utc), None, None
+    for e in conn.execute(
+            "SELECT e.payment_id, e.plano_alvo, e.raw, e.processado_em, (SELECT min(d.processado_em) FROM mp_eventos d "
+            "WHERE d.payment_id = e.payment_id AND d.status IN ('refunded', 'charged_back')) AS desfeito_em "
+            "FROM mp_eventos e WHERE e.uid = ?::uuid AND e.status = 'approved' ORDER BY e.processado_em, e.id",
+            (uid,)).fetchall():
+        if e["plano_alvo"] not in PLANOS:
+            continue
+        raw = json.loads(e["raw"]) if isinstance(e["raw"], str) else (e["raw"] or {})
+        ini = max(_data_utc(e["processado_em"]), fim or _data_utc(e["processado_em"]))
+        fim = ini + timedelta(days=PLANOS[e["plano_alvo"]]["dias"] + _bonus_do_pagamento(raw, e["plano_alvo"]))
+        if e["desfeito_em"]:   # só valeu até o dia em que foi desfeito
+            fim = max(ini, min(fim, _data_utc(e["desfeito_em"])))
+        elif e["payment_id"] == payment_id:
+            sobra = max(timedelta(0), fim - max(agora, ini))
+    if not atual or sobra is None:
+        return None
+    resta = atual - sobra
+    return min(atual, resta if resta > agora + timedelta(minutes=1) else agora)   # menos de 1 minuto: acabou
+
+
+def _mp_cancela(pid) -> None:
+    """Para a renovação no Mercado Pago. Levanta erro se não der para ter certeza de que parou."""
+    res = _mp().preapproval().update(pid, {"status": "cancelled"}) or {}
+    if 200 <= int(res.get("status") or 0) < 300:
+        return
+    # o SDK não levanta erro em 4xx: confere no MP (já cancelada ou inexistente = nada mais é cobrado)
+    cod, sub = _mp_get_cod(f"/preapproval/{pid}")
+    if not (cod == 404 or (cod == 200 and sub.get("status") == "cancelled")):
+        raise RuntimeError(f"MP preapproval {pid}: HTTP {res.get('status')}")
+
+
 def _estende_assinatura(conn, uid, plano_id, *, mp_status="approved", preapproval_id=None,
                         dias_extra=0) -> str:
     """Marca plano='assinante' e estende plano_expira_em a partir do MAIOR entre agora e a
@@ -639,19 +492,7 @@ def _estende_assinatura(conn, uid, plano_id, *, mp_status="approved", preapprova
     dias_extra: bônus calculado NO SERVIDOR (Pix anual), somado aos dias do plano."""
     dias = PLANOS[plano_id]["dias"] + max(0, int(dias_extra or 0))
     agora = datetime.now(timezone.utc)
-    base = agora
-    r = conn.execute("SELECT plano_expira_em FROM profiles WHERE id = ?", (uid,)).fetchone()
-    if r and r["plano_expira_em"]:
-        atual = r["plano_expira_em"]
-        if isinstance(atual, str):
-            try:
-                atual = datetime.fromisoformat(atual)
-            except ValueError:
-                atual = agora
-        if atual.tzinfo is None:
-            atual = atual.replace(tzinfo=timezone.utc)
-        if atual > agora:
-            base = atual
+    base = max(agora, _validade(conn, uid) or agora)
     nova = (base + timedelta(days=dias)).isoformat()
     if preapproval_id is not None:
         # cobrança (atrasada/reenviada) de uma assinatura que a pessoa JÁ cancelou: soma os dias
@@ -1086,19 +927,7 @@ def _dar_dias(conn, uid, dias) -> None:
     if not uid or dias <= 0:
         return
     agora = datetime.now(timezone.utc)
-    base = agora
-    r = conn.execute("SELECT plano_expira_em FROM profiles WHERE id = ?", (uid,)).fetchone()
-    if r and r["plano_expira_em"]:
-        atual = r["plano_expira_em"]
-        if isinstance(atual, str):
-            try:
-                atual = datetime.fromisoformat(atual)
-            except ValueError:
-                atual = agora
-        if atual.tzinfo is None:
-            atual = atual.replace(tzinfo=timezone.utc)
-        if atual > agora:
-            base = atual
+    base = max(agora, _validade(conn, uid) or agora)
     nova = (base + timedelta(days=int(dias))).isoformat()
     conn.execute(
         "UPDATE profiles SET plano='assinante', plano_expira_em=?, atualizado_em=? WHERE id=?",
@@ -1129,57 +958,55 @@ def _gerar_ref_code(conn, uid) -> str | None:
 
 
 def _processar_indicacao(conn, uid) -> None:
-    """Fecha a indicação quando `uid` vira pagante (chamado do webhook). Roda UMA vez só por
-    indicado (claim atômica em ref_creditado) e credita o padrinho a cada REF_INDICADOS_POR_MES
-    convertidos (idempotente por ref_meses_dados). Best-effort: qualquer falha aqui NUNCA
-    pode derrubar a confirmação do pagamento — por isso todo o corpo vai num try/except amplo."""
+    """Fecha a indicação quando `uid` vira pagante (chamado do webhook), UMA vez por indicado, e dá 1 mês ao padrinho a
+    cada REF_INDICADOS_POR_MES convertidos. Tudo numa transação: se a conexão cair no meio, nada fica marcado e
+    _conferir_indicacoes refaz depois. Nenhuma falha aqui pode derrubar a confirmação do pagamento."""
     if not uid:
         return
+    ganhou = None
     try:
-        r = conn.execute(
-            "SELECT indicado_por, ref_creditado FROM profiles WHERE id = ?", (uid,)).fetchone()
-        if not r:
-            return
-        codigo_padrinho = (r["indicado_por"] or "").strip()
-        if r["ref_creditado"] or not codigo_padrinho:
-            return
-        # claim atômica: só quem transformar false->true segue (evita crédito dobrado em
-        # reenvio de webhook ou concorrência). No Postgres o WHERE é reavaliado após o lock.
-        cur = conn.execute(
-            "UPDATE profiles SET ref_creditado = true WHERE id = ? AND ref_creditado = false",
-            (uid,))
-        if getattr(cur, "rowcount", 0) != 1:
-            return
-        if parceiros.veio_de_parceiro(conn, uid):
-            return   # veio pelo link de um PARCEIRO: ele ganha em dinheiro (api/parceiros.py), não em meses
-        # padrinho existe? (e não é auto-indicação)
-        pad = conn.execute(
-            "SELECT id FROM profiles WHERE ref_code = ?", (codigo_padrinho,)).fetchone()
-        if not pad or pad["id"] == uid:
-            return   # código inválido/próprio: claim gasta, mas não credita ninguém
-        padrinho_id = pad["id"]
-        # (o indicado já foi recompensado no cadastro com o trial dobrado — ver trial_iniciar;
-        #  aqui só marcamos a conversão e creditamos o padrinho)
-        # credita o PADRINHO: conta convertidos e dá 1 mês a cada REF_INDICADOS_POR_MES
-        convertidos = conn.execute(
-            "SELECT COUNT(*) AS n FROM profiles WHERE indicado_por = ? AND ref_creditado = true",
-            (codigo_padrinho,)).fetchone()["n"]
-        meses_merecidos = convertidos // REF_INDICADOS_POR_MES
-        row = conn.execute(
-            "SELECT ref_meses_dados FROM profiles WHERE id = ?", (padrinho_id,)).fetchone()
-        ja_dados = (row["ref_meses_dados"] or 0) if row else 0
-        if meses_merecidos > ja_dados:
-            novos = meses_merecidos - ja_dados
-            _dar_dias(conn, padrinho_id, REF_DIAS_MES * novos)
-            conn.execute("UPDATE profiles SET ref_meses_dados = ? WHERE id = ?",
-                         (meses_merecidos, padrinho_id))
-            try:
-                _enviar_push(conn, padrinho_id, "🎉 Você ganhou um mês grátis!",
-                             "Suas indicações renderam — aproveite o PouPou+ por nossa conta.", "/")
-            except Exception:   # noqa: BLE001
-                pass
+        with _transacao(conn):
+            r = conn.execute("SELECT indicado_por, ref_creditado FROM profiles WHERE id = ?", (uid,)).fetchone()
+            codigo = ((r["indicado_por"] if r else None) or "").strip()
+            if not codigo or r["ref_creditado"]:
+                return
+            # a linha do padrinho fica travada até o fim: dois amigos pagando juntos não dão mês em dobro nem a menos
+            pad = conn.execute("SELECT id FROM profiles WHERE ref_code = ? FOR UPDATE", (codigo,)).fetchone()
+            cur = conn.execute("UPDATE profiles SET ref_creditado = true WHERE id = ? AND ref_creditado = false", (uid,))
+            if getattr(cur, "rowcount", 0) != 1:
+                return
+            # link de um PARCEIRO: ele ganha em dinheiro (api/parceiros.py), não em meses. Código próprio ou que não
+            # existe mais: não credita ninguém. (O indicado já ganhou no cadastro: teste de 7 dias, ver trial_iniciar)
+            if parceiros.veio_de_parceiro(conn, uid) or not pad or str(pad["id"]) == str(uid):
+                return
+            convertidos = conn.execute("SELECT COUNT(*) AS n FROM profiles WHERE indicado_por = ? AND ref_creditado = true",
+                                       (codigo,)).fetchone()["n"]
+            merecidos = convertidos // REF_INDICADOS_POR_MES
+            dados = conn.execute("SELECT ref_meses_dados FROM profiles WHERE id = ?", (pad["id"],)).fetchone()["ref_meses_dados"] or 0
+            if merecidos > dados:
+                _dar_dias(conn, pad["id"], REF_DIAS_MES * (merecidos - dados))
+                conn.execute("UPDATE profiles SET ref_meses_dados = ? WHERE id = ?", (merecidos, pad["id"]))
+                ganhou = pad["id"]
+        if ganhou:   # só depois de gravado
+            _enviar_push(conn, ganhou, "🎉 Você ganhou um mês grátis!",
+                         "Suas indicações renderam — aproveite o PouPou+ por nossa conta.", "/")
     except Exception as e:   # noqa: BLE001
         logging.getLogger("api").warning("indicacao: falha ao processar uid=%s: %s", uid, e)
+
+
+def _conferir_indicacoes(conn) -> None:
+    """Rede de segurança do Indique e Ganhe: fecha a indicação de quem já pagou e ficou para trás porque a conexão caiu
+    bem na hora. Roda a cada pagamento e quando a gestão abre. Nunca levanta erro."""
+    try:
+        for r in conn.execute(
+                "SELECT p.id FROM profiles p WHERE p.indicado_por IS NOT NULL AND p.ref_creditado = false AND EXISTS ("
+                "SELECT 1 FROM mp_eventos e WHERE e.uid = p.id AND e.status = 'approved' AND e.valor > 0 "
+                "AND e.processado_em < now() - interval '2 minutes' "   # o aviso que acabou de chegar ainda está em andamento
+                "AND NOT EXISTS (SELECT 1 FROM mp_eventos d WHERE d.payment_id = e.payment_id "
+                "AND d.status IN ('refunded', 'charged_back')))").fetchall():
+            _processar_indicacao(conn, r["id"])
+    except Exception as e:   # noqa: BLE001
+        logging.getLogger("api").warning("indicacao: conferência falhou: %s", e)
 
 
 # Garante schema/migrações (tabelas links, lista) ao subir a API. RESILIENTE: se o banco
@@ -1207,6 +1034,33 @@ try:
     _boot.close()
 except Exception as _boot_err:  # noqa: BLE001
     logging.getLogger("api").warning("boot: init do banco falhou, seguindo mesmo assim: %s", _boot_err)
+
+# Memória curta das listas que são IGUAIS pra todo mundo (frescos, ofertas, cesta básica, ceia): o banco é
+# consultado 1x a cada poucos minutos, não importa quanta gente esteja no app. A trava do PouPou+ nunca entra
+# aqui: é aplicada a cada pedido, em cima de uma cópia.
+_MEMO: dict = {}
+_MEMO_TRAVA = threading.Lock()
+
+
+def _memo(chave: str, segundos: float, monta):
+    with _MEMO_TRAVA:
+        g = _MEMO.setdefault(chave, {"em": 0.0, "v": None, "trava": threading.Lock()})
+    if g["v"] is not None and time.monotonic() - g["em"] < segundos:
+        return g["v"]
+    if not g["trava"].acquire(blocking=g["v"] is None):   # outro pedido já está refazendo: usa a de antes
+        return g["v"]
+    try:
+        if g["v"] is None or time.monotonic() - g["em"] >= segundos:
+            try:
+                g["v"], g["em"] = monta(), time.monotonic()
+            except Exception:
+                if g["v"] is None:
+                    raise
+                logging.getLogger("api").warning("memória '%s': não consegui refazer, segue a de antes", chave)
+        return g["v"]
+    finally:
+        g["trava"].release()
+
 
 _ROTULO = {"kg": "R$/kg", "l": "R$/L", "un": "R$/un"}
 _SPARK_N = 12  # nº máximo de pontos na sparkline
@@ -1245,7 +1099,7 @@ def _ref_historico(conn: sqlite3.Connection, ean: str, mercado_id: int, atual: f
     """Preço típico recente (média dos últimos ~30 snapshots, excluindo o atual) para
     dar a sensação de 'quanto caiu vs. os dias anteriores'. None se histórico curto."""
     rows = conn.execute(
-        f"SELECT preco FROM {database.tabela_historico()} WHERE ean=? AND mercado_id=? "
+        f"SELECT preco FROM {database.tabela_historico()} WHERE ean=? AND mercado_id=? AND {database.SEM_PRECO_FALSO} "
         "ORDER BY coletado_em DESC LIMIT 30",
         (ean, mercado_id),
     ).fetchall()
@@ -1266,6 +1120,7 @@ def _refs_historico(conn, pares: list[tuple[str, int]]) -> dict[tuple[str, int],
     for r in conn.execute(
             "SELECT v.ean, v.mid, h.preco FROM unnest(?::text[], ?::bigint[]) AS v(ean, mid) "
             "CROSS JOIN LATERAL (SELECT preco, coletado_em FROM precos_hist WHERE ean = v.ean AND mercado_id = v.mid "
+            f"AND {database.SEM_PRECO_FALSO} "
             "ORDER BY coletado_em DESC LIMIT 30) h ORDER BY v.ean, v.mid, h.coletado_em DESC",
             ([p[0] for p in pares], [p[1] for p in pares])).fetchall():
         precos.setdefault((r["ean"], r["mid"]), []).append(r["preco"])
@@ -1364,16 +1219,20 @@ def _produto_dict(conn: sqlite3.Connection, prod: sqlite3.Row, com_sparkline: bo
     # ranking pré-calculado (via _rankings_lote) evita o N+1 nas listagens; senão busca só deste ean.
     if ranking is None:
         ranking = _ranking_enriquecido(conn, prod["ean"], com_sparkline=com_sparkline)
+    menor = ranking[0]["preco"] if ranking else None
+    qtd, unidade = normalizar.tamanho(prod["nome_canonico"], prod["qtd_embalagem"], prod["unidade"])
     return {
         "ean": prod["ean"],
         "nome": prod["nome_canonico"],
         "marca": prod["marca"],
         "categoria": prod["categoria"],
-        "unidade": prod["unidade"],
-        "qtd_embalagem": prod["qtd_embalagem"],
+        "unidade": unidade,
+        "qtd_embalagem": qtd,
+        "por_medida": normalizar.por_medida(prod["nome_canonico"], menor,
+                                            [(l["preco"], l["preco_por_unidade"]) for l in ranking]),
         "imagem_url": prod["imagem_url"],
         "n_mercados": len(ranking),
-        "menor_preco": ranking[0]["preco"] if ranking else None,
+        "menor_preco": menor,
         "ranking": ranking,
     }
 
@@ -1405,26 +1264,15 @@ def cesta_basica_itens(response: Response, authorization: str | None = Header(No
     quase todas) e mais barato. Uma feira pronta com o essencial do dia a dia."""
     conn = _conn()
     try:
+        # quem COMEÇA com o termo (Arroz... > Macarrão de Arroz), em MAIS mercados e mais barato
+        escolha = _memo("cesta-basica", 600, lambda: _pega_por_termos(
+            conn, [(f"%{b}%", f"{b}%", 1) for b in (database.normalizar_nome(x) for _, x in CESTA_BASICA_TERMOS)]))
         encontrados, vistos = [], set()
-        for rotulo, termo in CESTA_BASICA_TERMOS:
-            base = database.normalizar_nome(termo)
-            padrao, inicio = f"%{base}%", f"{base}%"
-            # prioriza quem COMEÇA com o termo (Arroz... > Macarrão de Arroz), depois quem está
-            # em MAIS mercados (comparável em quase todas), depois o mais barato.
-            r = conn.execute(
-                """SELECT ean, nome_canonico, marca, categoria, unidade, qtd_embalagem,
-                          imagem_url, n_mercados
-                   FROM produtos
-                   WHERE lower(unaccent(nome_canonico)) LIKE ? AND n_mercados > 0
-                     AND ean NOT IN (SELECT ean FROM produto_equivalente)   -- só o principal
-                   ORDER BY (lower(unaccent(nome_canonico)) LIKE ?) DESC,
-                            n_mercados DESC, menor_preco ASC LIMIT 1""",
-                (padrao, inicio),
-            ).fetchone()
-            if r and r["ean"] not in vistos:
-                vistos.add(r["ean"])
-                encontrados.append((rotulo, r))
-        itens = _produtos_lote(conn, [r for _, r in encontrados])  # 1 query de ranking p/ todos
+        for (rotulo, _), achados in zip(CESTA_BASICA_TERMOS, escolha):
+            if achados and achados[0]["ean"] not in vistos:
+                vistos.add(achados[0]["ean"])
+                encontrados.append((rotulo, achados[0]))
+        itens = _produtos_lote(conn, [r for _, r in encontrados])  # preço sempre da hora: 1 consulta pra todos
         premium = _premium_req(conn, authorization)
         for (rotulo, _r), d in zip(encontrados, itens):
             d["rotulo_basico"] = rotulo
@@ -1434,6 +1282,28 @@ def cesta_basica_itens(response: Response, authorization: str | None = Header(No
         return {"itens": itens, "n": len(itens), "premium": premium}
     finally:
         conn.close()
+
+
+def _pega_por_termos(conn, termos: list[tuple[str, str, int]]) -> list[list[dict]]:
+    """Pra cada (padrão, começo, quantos): os produtos cujo nome casa, com quem COMEÇA pelo termo na frente, depois
+    em mais mercados e mais barato. Lê o catálogo UMA vez pra todos os termos (era uma leitura inteira por termo)."""
+    partes, params = [], []
+    for i, (padrao, inicio, n) in enumerate(termos):
+        partes.append(f"SELECT * FROM (SELECT {i} AS i, ean, n_mercados AS m, menor_preco AS p, (nn LIKE ?) AS c FROM k "
+                      f"WHERE (' ' || nn) LIKE ? ORDER BY c DESC, m DESC, p, ean LIMIT {int(n)}) t{i}")
+        params += [inicio, padrao]
+    achados = conn.execute(
+        "WITH k AS (SELECT ean, n_mercados, menor_preco, lower(unaccent(nome_canonico)) AS nn FROM produtos "
+        "WHERE n_mercados > 0 AND ean NOT IN (SELECT ean FROM produto_equivalente)) "   # só o principal
+        + " UNION ALL ".join(partes), tuple(params)).fetchall()
+    eans = sorted({r["ean"] for r in achados})
+    prods = {r["ean"]: dict(r) for r in conn.execute(
+        "SELECT ean, nome_canonico, marca, categoria, unidade, qtd_embalagem, imagem_url FROM produtos "
+        f"WHERE ean IN ({','.join('?' * len(eans))})", tuple(eans)).fetchall()} if eans else {}
+    saida: list[list[dict]] = [[] for _ in termos]
+    for r in sorted(achados, key=lambda r: (r["i"], not r["c"], -r["m"], r["p"] or 0, r["ean"])):
+        saida[r["i"]].append(prods[r["ean"]])
+    return saida
 
 
 # ===================== TEMA DE ÉPOCA (Natal, Ano Novo…) =====================
@@ -1478,7 +1348,9 @@ def admin_tema_salvar(body: dict = Body(...), authorization: str | None = Header
     try:
         if not _admin_uid(conn, authorization):
             raise HTTPException(status_code=403, detail="Acesso restrito")
-        t = str((body or {}).get("tema") or "")
+        if not isinstance((body or {}).get("tema"), str):   # pedido sem o campo não pode desligar o tema de todos
+            raise HTTPException(status_code=400, detail="Faltou dizer qual tema")
+        t = body["tema"]
         if t and t not in TEMAS_SAZONAIS:
             raise HTTPException(status_code=400, detail="Tema desconhecido")
         conn.execute(
@@ -1508,24 +1380,20 @@ def especial_natal(response: Response, authorization: str | None = Header(None))
     conn = _conn()
     try:
         premium = _premium_req(conn, authorization)
+        def monta():
+            pedidos = []
+            for _, _, termos in NATAL_GRUPOS:
+                for termo in termos:
+                    base = database.normalizar_nome(termo.replace("%", " ")).replace(" ", "%") if "%" in termo \
+                        else database.normalizar_nome(termo)
+                    pedidos.append((f"% {base}%", f"{base}%", max(2, 8 // len(termos))))
+            return _pega_por_termos(conn, pedidos)
+        escolha = iter(_memo("natal", 600, monta))
         grupos, vistos = [], set()
         for nome, icone, termos in NATAL_GRUPOS:
-            por_termo = max(2, 8 // len(termos))
             linhas = []
-            for termo in termos:
-                base = database.normalizar_nome(termo.replace("%", " ")).replace(" ", "%") if "%" in termo \
-                    else database.normalizar_nome(termo)
-                rs = conn.execute(
-                    """SELECT ean, nome_canonico, marca, categoria, unidade, qtd_embalagem,
-                              imagem_url, n_mercados
-                       FROM produtos
-                       WHERE (' ' || lower(unaccent(nome_canonico))) LIKE ? AND n_mercados > 0
-                         AND ean NOT IN (SELECT ean FROM produto_equivalente)
-                       ORDER BY (lower(unaccent(nome_canonico)) LIKE ?) DESC,
-                                n_mercados DESC, menor_preco ASC LIMIT ?""",
-                    (f"% {base}%", f"{base}%", por_termo),
-                ).fetchall()
-                for r in rs:
+            for _ in termos:
+                for r in next(escolha):
                     if r["ean"] not in vistos:
                         vistos.add(r["ean"])
                         linhas.append(r)
@@ -1558,9 +1426,12 @@ def categorias():
         conn.close()
 
 
+CATEGORIA_MAX = 600   # até onde o "Ver mais" vai; dali em diante é a busca (ninguém leva o catálogo por aqui)
+
+
 @app.get("/categoria/{slug}")
-def categoria(slug: str, response: Response, limite: int = 60,
-              authorization: str | None = Header(None)):
+def categoria(slug: str, response: Response, limite: int = Query(60, ge=1, le=120),
+              inicio: int = Query(0, ge=0, lt=CATEGORIA_MAX), authorization: str | None = Header(None)):
     conn = _conn()
     try:
         cat = conn.execute(
@@ -1568,6 +1439,10 @@ def categoria(slug: str, response: Response, limite: int = 60,
         ).fetchone()
         if not cat:
             raise HTTPException(status_code=404, detail=f"Categoria '{slug}' não existe")
+        totais = _memo("categoria-totais", 600, lambda: {r["categoria"]: r["n"] for r in conn.execute(
+            "SELECT categoria, COUNT(*) AS n FROM produtos WHERE n_mercados > 0 "
+            "AND ean NOT IN (SELECT ean FROM produto_equivalente) GROUP BY categoria").fetchall()})
+        limite = min(limite, CATEGORIA_MAX - inicio)
         prods = conn.execute(
             """
             SELECT pr.ean, pr.nome_canonico, pr.marca, pr.categoria, pr.unidade,
@@ -1575,11 +1450,13 @@ def categoria(slug: str, response: Response, limite: int = 60,
             FROM produtos pr
             WHERE pr.categoria = ? AND pr.n_mercados > 0
               AND pr.ean NOT IN (SELECT ean FROM produto_equivalente)   -- só o principal
-            ORDER BY pr.n_mercados DESC
-            LIMIT ?
+            ORDER BY pr.n_mercados DESC, pr.nome_canonico, pr.ean       -- ordem fixa: o "Ver mais" não repete nem pula
+            LIMIT ? OFFSET ?
             """,
-            (slug, limite),
+            (slug, limite + 1, inicio),
         ).fetchall()
+        tem_mais = len(prods) > limite and inicio + limite < CATEGORIA_MAX
+        prods = prods[:limite]
         produtos = _produtos_lote(conn, prods)
         premium = _premium_req(conn, authorization)
         if not premium:   # a trava é no servidor: o "onde" nem sai daqui pra quem não tem PouPou+
@@ -1590,6 +1467,7 @@ def categoria(slug: str, response: Response, limite: int = 60,
             "categoria": {"slug": cat["slug"], "nome": cat["nome"],
                           "disponivel": bool(cat["disponivel"])},
             "produtos": produtos,
+            "inicio": inicio, "tem_mais": tem_mais, "total": totais.get(slug, 0),
             "premium": premium,
         }
     finally:
@@ -1610,17 +1488,13 @@ FRESCOS_META = {
     "ovos":       {"nome": "Ovos", "emoji": "🥚"},
     "outros":     {"nome": "Outros frescos", "emoji": "🧺"},
 }
-# filtro SQL por "forma de venda" das seções virtuais de carne
-_COND_BANDEJA = "(p.unidade IS NULL OR lower(trim(p.unidade)) != 'kg')"
-_COND_POR_KG = "lower(trim(p.unidade)) = 'kg'"
-
 
 def _por_kg(unidade) -> bool:
     """True se o item é vendido A PESO (aba Carnes, não Bandeja)."""
     return bool(unidade) and str(unidade).strip().lower() == "kg"
 
 
-def _preco_comparavel(preco: float, unidade, nome: str, plataforma=None) -> tuple[float, str | None]:
+def _preco_comparavel(preco: float, unidade, nome: str) -> tuple[float, str | None]:
     """Preço COMPARÁVEL entre lojas (R$/kg quando dá).
 
     Os coletores JÁ normalizam item vendido a peso para R$/kg (VTEX/SPM via measurementUnit;
@@ -1637,76 +1511,90 @@ def _preco_comparavel(preco: float, unidade, nome: str, plataforma=None) -> tupl
     return round(preco, 2), ("R$/kg" if u in ("kg", "g") else ("R$/un" if u in ("un", "und", "unidade") else None))
 
 
-def _agrupar_pereciveis(rows, limite: int) -> list[dict]:
-    """Agrupa linhas de `pereciveis` pela CHAVE DE FRESCO (nome sem peso/embalagem/
-    marca, corte/variedade preservados) — casa o mesmo item entre lojas mesmo quando
-    o nome varia ('Abacate 900g' x 'Abacate Bandeja 800g'). 1 entrada por MERCADO
-    (menor preço daquele mercado), pra não repetir a mesma loja com vários SKUs."""
+def _frescos(conn) -> list[dict]:
+    """Todos os frescos dos mercados LIGADOS (uns 2.600), já com a chave de agrupamento e o preço comparável.
+    Uma ida ao banco a cada 2 min serve as abas, a busca, a lista de compras e o gráfico."""
+    def monta():
+        saida = []
+        for r in conn.execute(
+                """SELECT p.mercado_id, p.cod_interno, p.nome, p.nome_norm, p.categoria, p.preco, p.unidade, p.url,
+                          p.imagem_url, p.coletado_em, p.so_no_site, p.preco_de, p.desconto_pct, p.oferta_tipo,
+                          m.nome AS mercado, m.slug AS mercado_slug, m.cor_badge
+                   FROM pereciveis p JOIN mercados m ON m.id = p.mercado_id
+                   WHERE m.ativo = 1 ORDER BY p.nome_norm, p.preco, p.mercado_id""").fetchall():
+            d = dict(r)
+            d["comp"], d["rotulo"] = _preco_comparavel(d["preco"], d["unidade"], d["nome"])
+            d["chave"] = database.chave_fresco(d["nome"])
+            saida.append(d)
+        return saida
+    return _memo("frescos", 120, monta)
+
+
+def _na_secao(r: dict, secao: str) -> bool:
+    if secao in ("carnes", "bandeja"):   # mesma categoria no banco: a peso x pacote de peso fixo
+        return r["categoria"] == "carnes" and _por_kg(r["unidade"]) == (secao == "carnes")
+    return r["categoria"] == secao
+
+
+def _agrupar_pereciveis(rows) -> list[dict]:
+    """Agrupa os frescos pela CHAVE (nome sem peso/embalagem/marca, corte/variedade preservados) — casa o mesmo
+    item entre lojas mesmo quando o nome varia ('Abacate 900g' x 'Abacate Bandeja 800g'). 1 entrada por MERCADO
+    (a mais barata dele), pra não repetir a mesma loja com vários SKUs."""
     grupos: dict[str, dict] = {}
     for r in rows:
-        plat = r["plataforma"] if "plataforma" in r.keys() else None
-        comp, rotulo = _preco_comparavel(r["preco"], r["unidade"], r["nome"], plat)
-        ch = database.chave_fresco(r["nome"])
-        g = grupos.setdefault(ch, {
-            "chave": ch, "nome": r["nome"], "unidade": r["unidade"],
+        g = grupos.setdefault(r["chave"], {
+            "chave": r["chave"], "nome": r["nome"], "unidade": r["unidade"],
             "imagem_url": r["imagem_url"], "coletado_em": None, "por_mercado": {}})
         if r["nome"] and len(r["nome"]) < len(g["nome"]):
             g["nome"] = r["nome"]   # nome mais curto = título mais limpo (menos ruído de peso)
         if r["imagem_url"] and not g["imagem_url"]:
             g["imagem_url"] = r["imagem_url"]
-        col = r["coletado_em"] if "coletado_em" in r.keys() else None
-        if col and (g["coletado_em"] is None or col > g["coletado_em"]):
-            g["coletado_em"] = col
+        if r["coletado_em"] and (g["coletado_em"] is None or r["coletado_em"] > g["coletado_em"]):
+            g["coletado_em"] = r["coletado_em"]
         atual = g["por_mercado"].get(r["mercado_slug"])
-        if atual is None or comp < atual["comp"]:
+        if atual is None or r["comp"] < atual["comp"]:
             g["por_mercado"][r["mercado_slug"]] = {
                 "mercado": r["mercado"], "mercado_slug": r["mercado_slug"],
-                "cor_badge": r["cor_badge"], "preco": r["preco"], "coletado_em": col,
-                "comp": round(comp, 2), "rotulo": rotulo, "url": r["url"],
-                "so_no_site": bool(r["so_no_site"]) if "so_no_site" in r.keys() else False,
-                "preco_de": r["preco_de"] if "preco_de" in r.keys() else None,
-                "desconto_pct": r["desconto_pct"] if "desconto_pct" in r.keys() else None,
-                "oferta_tipo": r["oferta_tipo"] if "oferta_tipo" in r.keys() else None}
+                "cor_badge": r["cor_badge"], "preco": r["preco"], "coletado_em": r["coletado_em"],
+                "comp": round(r["comp"], 2), "rotulo": r["rotulo"], "url": r["url"],
+                "so_no_site": bool(r["so_no_site"]), "preco_de": r["preco_de"],
+                "desconto_pct": r["desconto_pct"], "oferta_tipo": r["oferta_tipo"]}
     saida = []
     for g in grupos.values():
         precos = sorted(g.pop("por_mercado").values(), key=lambda x: x["comp"])
         saida.append({**g, "precos": precos, "menor_preco": precos[0]["comp"],
                       "menor_pacote": min(p["preco"] for p in precos),
                       "rotulo": precos[0]["rotulo"], "n_mercados": len(precos)})
-    saida.sort(key=lambda x: x["nome"])
-    return saida[:limite]
+    return saida
 
 
 def _buscar_pereciveis(conn: sqlite3.Connection, q: str, limite: int = 30) -> list[dict]:
     """Itens frescos/por peso (sem EAN) que casam com a busca, agrupados por nome
-    (casamento APROXIMADO entre mercados). No piloto só há 1 mercado, mas a
-    estrutura já compara N lojas pelo mesmo nome normalizado."""
+    (casamento APROXIMADO entre mercados)."""
     full = (database.normalizar_nome(q) or "").strip()
     tokens = [t for t in full.split() if t]
     if not tokens:
         return []
     # início de palavra ('arroz' não casa no meio de outra palavra) e só frescos de verdade
-    cond = " AND ".join(["(p.nome_norm LIKE ? OR p.nome_norm LIKE ?)"] * len(tokens))
-    params = [x for t in tokens for x in (f"{t}%", f"% {t}%")]
-    rows = conn.execute(
-        f"""
-        SELECT p.nome, p.nome_norm, p.preco, p.unidade, p.url, p.imagem_url, p.coletado_em,
-               p.so_no_site, p.preco_de, p.desconto_pct, p.oferta_tipo,
-               m.nome AS mercado, m.slug AS mercado_slug, m.cor_badge, m.plataforma
-        FROM pereciveis p JOIN mercados m ON m.id = p.mercado_id
-        WHERE {cond} AND p.categoria <> 'outros'
-        ORDER BY p.nome_norm, p.preco
-        """,
-        params,
-    ).fetchall()
-    grupos = _agrupar_pereciveis(rows, 500)
+    grupos = _agrupar_pereciveis(r for r in _frescos(conn) if r["categoria"] != "outros"
+                                 and all(f" {t}" in f" {r['nome_norm']}" for t in tokens))
     tok0 = f" {tokens[0]} "
     # relevância: começa com a busca > 1º token como palavra inteira > mais lojas
     def _rel(g):
         nn = database.normalizar_nome(g["nome"]) or ""
         return (nn.startswith(full), tok0 in f" {nn} ", g["n_mercados"])
-    grupos.sort(key=lambda g: _rel(g), reverse=True)
+    grupos.sort(key=lambda g: g["nome"])
+    grupos.sort(key=_rel, reverse=True)
     return grupos[:limite]
+
+
+def _busca_de_fresco(q: str, pereciveis: list[dict], embalados: list[dict]) -> bool:
+    """Frescos na frente só quando a busca É de fresco ('picanha', 'banana', 'kiwi'). Em 'arroz', um prato pronto
+    que começa com "Arroz" não pode passar na frente dos pacotes de arroz."""
+    base = database.normalizar_nome(q) or ""
+    comeca = lambda nome: (database.normalizar_nome(nome) or "").startswith(base)
+    frescos = sum(comeca(g["nome"]) for g in pereciveis)
+    return frescos >= 4 or (frescos >= 1 and sum(comeca(p["nome"]) for p in embalados) < 30)
 
 
 @app.get("/frescos/categorias")
@@ -1714,111 +1602,105 @@ def frescos_categorias():
     """Seções de frescos que TÊM itens (pra montar as abas Carnes/Hortifrúti/…)."""
     conn = _conn()
     try:
-        cnt = {r["categoria"]: r["n"] for r in conn.execute(
-            "SELECT categoria, COUNT(*) n FROM pereciveis GROUP BY categoria")}
-        # carne vira duas abas: 'carnes' (vendida por kg) e 'bandeja' (pacote/gramatura)
-        cnt["carnes"] = conn.execute(
-            f"SELECT COUNT(*) n FROM pereciveis p WHERE p.categoria='carnes' AND {_COND_POR_KG}").fetchone()["n"]
-        cnt["bandeja"] = conn.execute(
-            f"SELECT COUNT(*) n FROM pereciveis p WHERE p.categoria='carnes' AND {_COND_BANDEJA}").fetchone()["n"]
-        out = [{"slug": slug, "nome": m["nome"], "emoji": m["emoji"], "n": cnt[slug]}
-               for slug, m in FRESCOS_META.items() if cnt.get(slug)]
-        return {"categorias": out}
+        linhas = _frescos(conn)
+        cont = {slug: sum(_na_secao(r, slug) for r in linhas) for slug in FRESCOS_META}
+        return {"categorias": [{"slug": slug, "nome": m["nome"], "emoji": m["emoji"], "n": cont[slug]}
+                               for slug, m in FRESCOS_META.items() if cont[slug]]}
     finally:
         conn.close()
 
 
 @app.get("/frescos/{categoria}")
-def frescos(categoria: str, limite: int = 200):
-    """Itens de uma seção de frescos, agrupados por nome (aproximado entre lojas)."""
+def frescos(categoria: str, limite: int = Query(200, ge=1, le=200), inicio: int = Query(0, ge=0),
+            ordem: str = "rel"):
+    """Itens de uma seção de frescos, agrupados por nome (aproximado entre lojas). ordem: 'rel' (em mais mercados
+    primeiro), 'asc'/'desc' (pelo preço que aparece no card)."""
     conn = _conn()
     try:
-        # 'carnes' e 'bandeja' filtram a MESMA categoria do banco pela forma de venda
-        if categoria == "bandeja":
-            where, params = f"p.categoria = 'carnes' AND {_COND_BANDEJA}", ()
-        elif categoria == "carnes":
-            where, params = f"p.categoria = 'carnes' AND {_COND_POR_KG}", ()
-        else:
-            where, params = "p.categoria = ?", (categoria,)
-        rows = conn.execute(
-            f"""
-            SELECT p.nome, p.nome_norm, p.preco, p.unidade, p.url, p.imagem_url, p.coletado_em,
-                   p.so_no_site, p.preco_de, p.desconto_pct, p.oferta_tipo,
-                   m.nome AS mercado, m.slug AS mercado_slug, m.cor_badge, m.plataforma
-            FROM pereciveis p JOIN mercados m ON m.id = p.mercado_id
-            WHERE {where}
-            ORDER BY p.nome_norm, p.preco
-            """,
-            params,
-        ).fetchall()
         meta = FRESCOS_META.get(categoria, {"nome": categoria, "emoji": "🧺"})
+        itens = _agrupar_pereciveis(r for r in _frescos(conn) if _na_secao(r, categoria))
+        itens.sort(key=lambda g: database.normalizar_nome(g["nome"]) or "")
+        campo = "menor_pacote" if categoria == "bandeja" else "menor_preco"
+        if ordem in ("asc", "desc"):
+            itens.sort(key=lambda g: g[campo], reverse=ordem == "desc")
+        else:
+            itens.sort(key=lambda g: -g["n_mercados"])
         return {"categoria": {"slug": categoria, "modo": "bandeja" if categoria == "bandeja" else "kg", **meta},
-                "itens": _agrupar_pereciveis(rows, limite)}
+                "itens": itens[inicio:inicio + limite], "inicio": inicio, "total": len(itens)}
     finally:
         conn.close()
 
 
+# o que NÃO é compra do dia a dia, embora a loja ponha junto da comida (planta, louça, papelaria, brinquedo…)
+_RE_UTENSILIO = re.compile(
+    r"^(planta|flor(es)?|vaso|jogo|kit|conjunto|aparelho|pote|copo|taca|caneca|xicara|jarra|bule|garrafa|panela|frigideira|"
+    r"assadeira|forma|bandeja|prato|talher|faca|garfo|colher|tabua|escorredor|marmita|lancheira|squeeze|cooler|bolsa|"
+    r"mochila|caneta|lapis|caderno|brinquedo|boneca|carrinho|bola|piscina|lampada|pilha|bateria|vela|cesto|cesta|lixeira|"
+    r"balde|saco|sacola|organizador|tapete|toalha|pano|capa|cabide|varal|guarda|cadeira|mesa|ventilador|enfeite|arvore|"
+    r"pisca|papel de presente|embalagem|isqueiro|carvao|acendedor|racao|coleira)\b|\b(tuia|poinsethia|orquidea|suculenta)\b")
+
+
+def _peso_oferta(tipo: str, nome: str, categoria: str | None) -> int:
+    """0 = comida, bebida e limpeza; 1 = higiene; 2 = o resto (planta, louça, papelaria…)."""
+    if tipo == "fresco":
+        return 0
+    if _RE_UTENSILIO.search(database.normalizar_nome(nome) or ""):
+        return 2
+    if categoria in ("bebidas", "laticinios", "limpeza", "hortifruti"):
+        return 0
+    if categoria == "higiene":
+        return 1
+    med = normalizar.extrair_medida(nome)   # comida de pacote tem peso ou volume no nome
+    return 0 if med and med.unidade in ("kg", "l") else 2
+
+
+def _lista_ofertas(conn) -> list[dict]:
+    itens = []
+    for r in conn.execute(
+            """SELECT 'produto' AS tipo, pr.nome_canonico AS nome, NULL AS unidade, pr.categoria, pr.imagem_url,
+                      pa.preco, pa.preco_de, pa.desconto_pct, pa.oferta_tipo, pa.so_no_site,
+                      m.nome AS mercado, m.slug AS mercado_slug, m.cor_badge, lk.url AS url
+               FROM precos_atual pa
+               JOIN produtos pr ON pr.ean = pa.ean
+               JOIN mercados m  ON m.id = pa.mercado_id
+               LEFT JOIN links lk ON lk.ean = pa.ean AND lk.mercado_id = pa.mercado_id
+               WHERE pa.desconto_pct > 0 AND m.ativo = 1
+                 AND (pa.oferta_tipo IS NULL OR pa.oferta_tipo = 'oferta')
+               ORDER BY pa.desconto_pct DESC LIMIT 1500""").fetchall():
+        itens.append(dict(r))
+    itens += [{"tipo": "fresco", **{k: r[k] for k in (
+        "nome", "unidade", "categoria", "imagem_url", "preco", "preco_de", "desconto_pct", "oferta_tipo", "so_no_site",
+        "mercado", "mercado_slug", "cor_badge", "url")}} for r in _frescos(conn)
+        if (r["desconto_pct"] or 0) > 0 and r["oferta_tipo"] in (None, "oferta")]
+    itens.sort(key=lambda x: (_peso_oferta(x["tipo"], x["nome"], x["categoria"]), -x["desconto_pct"], x["nome"]))
+    for x in itens:
+        x.pop("categoria")
+        x["preco"], x["so_no_site"] = round(x["preco"], 2), bool(x["so_no_site"])
+    return itens
+
+
 @app.get("/ofertas")
-def ofertas(response: Response, limite: int = 120, authorization: str | None = Header(None)):
-    """Itens que estão EM DESCONTO no site (produtos com EAN + frescos), do maior % ao menor.
-    Sem PouPou+, vai sem a loja: toda oferta listada é o menor preço do produto, então o
+def ofertas(response: Response, limite: int = Query(120, ge=1, le=120), authorization: str | None = Header(None)):
+    """Itens que estão EM DESCONTO no site (produtos com EAN + frescos): comida, bebida e limpeza primeiro, do maior
+    % ao menor. Sem PouPou+, vai sem a loja: toda oferta listada é o menor preço do produto, então o
     mercado dela entregaria o "onde" que os cards trancam."""
     conn = _conn()
     try:
-        itens = []
-        for r in conn.execute(
-            """
-            SELECT pr.ean, pr.nome_canonico AS nome, pr.imagem_url,
-                   pa.preco, pa.preco_de, pa.desconto_pct, pa.oferta_tipo, pa.so_no_site,
-                   m.nome AS mercado, m.slug AS mercado_slug, m.cor_badge, m.plataforma, lk.url AS url
-            FROM precos_atual pa
-            JOIN produtos pr ON pr.ean = pa.ean
-            JOIN mercados m  ON m.id = pa.mercado_id
-            LEFT JOIN links lk ON lk.ean = pa.ean AND lk.mercado_id = pa.mercado_id
-            WHERE pa.desconto_pct > 0 AND m.ativo = 1
-              AND (pa.oferta_tipo IS NULL OR pa.oferta_tipo = 'oferta')
-            ORDER BY pa.desconto_pct DESC LIMIT ?
-            """,
-            (limite,),
-        ):
-            itens.append({"tipo": "produto", "nome": r["nome"], "unidade": None,
-                          "imagem_url": r["imagem_url"], "preco": round(r["preco"], 2),
-                          "preco_de": r["preco_de"], "desconto_pct": r["desconto_pct"],
-                          "oferta_tipo": r["oferta_tipo"] if "oferta_tipo" in r.keys() else None,
-                          "so_no_site": bool(r["so_no_site"]), "mercado": r["mercado"],
-                          "mercado_slug": r["mercado_slug"], "cor_badge": r["cor_badge"], "url": r["url"]})
-        for r in conn.execute(
-            """
-            SELECT p.nome, p.preco, p.preco_de, p.desconto_pct, p.oferta_tipo, p.so_no_site,
-                   p.imagem_url, p.unidade, p.url,
-                   m.nome AS mercado, m.slug AS mercado_slug, m.cor_badge, m.plataforma
-            FROM pereciveis p JOIN mercados m ON m.id = p.mercado_id
-            WHERE p.desconto_pct > 0
-              AND (p.oferta_tipo IS NULL OR p.oferta_tipo = 'oferta')
-            ORDER BY p.desconto_pct DESC LIMIT ?
-            """,
-            (limite,),
-        ):
-            itens.append({"tipo": "fresco", "nome": r["nome"], "unidade": r["unidade"],
-                          "imagem_url": r["imagem_url"], "preco": round(r["preco"], 2),
-                          "preco_de": r["preco_de"], "desconto_pct": r["desconto_pct"],
-                          "oferta_tipo": r["oferta_tipo"] if "oferta_tipo" in r.keys() else None,
-                          "so_no_site": bool(r["so_no_site"]), "mercado": r["mercado"],
-                          "mercado_slug": r["mercado_slug"], "cor_badge": r["cor_badge"], "url": r["url"]})
-        itens.sort(key=lambda x: -(x["desconto_pct"] or 0))
+        todos = _memo("ofertas", 300, lambda: _lista_ofertas(conn))
         premium = _premium_req(conn, authorization)
+        itens = [dict(it) for it in todos[:limite]]
         if not premium:
             for it in itens:
                 it["mercado"] = it["mercado_slug"] = it["cor_badge"] = it["url"] = None
                 it["oferta_tipo"] = None
         _resposta_privada(response)
-        return {"itens": itens[:limite], "n": len(itens), "premium": premium}
+        return {"itens": itens, "n": len(todos), "premium": premium}
     finally:
         conn.close()
 
 
 @app.get("/clube")
-def clube(response: Response, limite: int = 500, authorization: str | None = Header(None)):
+def clube(response: Response, limite: int = Query(500, ge=1, le=500), authorization: str | None = Header(None)):
     """Ofertas de CLUBE/FIDELIDADE — o preço que SÓ vale com o programa do mercado (Viva,
     Fidelidade, etc.). Separado das ofertas comuns pra não misturar com o que é pra todos.
     Agrupa por mercado+programa: a pessoa escolhe o mercado cujo cartão ela tem e vê os itens."""
@@ -1912,11 +1794,7 @@ def buscar(q: str, response: Response, tipo: str | None = None,
                 for e in eans if e in por_ean  # preserva a ordem de relevância
             ]
         pereciveis = [] if tipo else _buscar_pereciveis(conn, q)
-        # frescos vão na frente só quando a busca É de fresco ('picanha', 'banana'): algum
-        # grupo começa com o termo. Em 'arroz'/'leite' os embalados vêm primeiro.
-        base = database.normalizar_nome(q) or ""
-        frescos_primeiro = any((database.normalizar_nome(g["nome"]) or "").startswith(base)
-                               for g in pereciveis)
+        frescos_primeiro = _busca_de_fresco(q, pereciveis, resultados)
         premium = _premium_req(conn, authorization)
         if not premium:   # embalados: sem a loja. Frescos seguem livres (decisão de produto)
             for p in resultados:
@@ -1967,7 +1845,7 @@ def historico(ean: str, response: Response, authorization: str | None = Header(N
             f"""
             SELECT m.nome AS mercado, m.cor_badge, p.preco, p.preco_por_unidade, p.coletado_em
             FROM {database.tabela_historico()} p JOIN mercados m ON m.id = p.mercado_id
-            WHERE p.ean IN ({ph})
+            WHERE p.ean IN ({ph}) AND {database.SEM_PRECO_FALSO}
             ORDER BY m.nome, p.coletado_em
             """,
             tuple(grupo),
@@ -1993,14 +1871,14 @@ def historico(ean: str, response: Response, authorization: str | None = Header(N
                 s["pontos"].append({"preco": round(r["preco"], 2), "coletado_em": r["coletado_em"]})
         premium = _premium_req(conn, authorization)
         _resposta_privada(response)
+        # mesma base do "menor preço hoje" da gaveta: só mercados ligados
+        ativos = {r["nome"] for r in conn.execute("SELECT nome FROM mercados WHERE ativo = 1")}
+        series = {m: v for m, v in series.items() if m in ativos}
         if not premium:
-            # mesma base do "menor preço hoje" da gaveta: só mercados ativos
-            ativos = {r["nome"] for r in conn.execute("SELECT nome FROM mercados WHERE ativo = 1")}
             # sem PouPou+: uma linha só ("menor preço do dia"), sem nome nem cor de loja
             return {"ean": ean, "nome": prod["nome_canonico"], "origem": "online", "premium": False,
                     "series": [{"mercado": None, "cor_badge": None, "agregado": "menor_do_dia",
-                                "pontos": _historico_agregado(
-                                    {m: v for m, v in series.items() if m in ativos}, atuais)}]}
+                                "pontos": _historico_agregado(series, atuais)}]}
         return {"ean": ean, "nome": prod["nome_canonico"], "origem": "online", "premium": True,
                 "series": list(series.values())}
     finally:
@@ -2008,37 +1886,31 @@ def historico(ean: str, response: Response, authorization: str | None = Header(N
 
 
 @app.get("/historico-fresco/{chave}")
-def historico_fresco(chave: str):
-    """Séries de preço (por mercado) de um item FRESCO, casado pela chave de agrupamento.
-    Mesma estrutura do /historico dos EAN — reusa o mesmo gráfico no front. Por mercado,
-    segue o item MAIS BARATO (alinha com o ranking)."""
+def historico_fresco(chave: str, secao: str | None = None):
+    """Séries de preço (por mercado) de um item FRESCO, casado pela chave de agrupamento. Por mercado, segue o mesmo
+    item do card (o mais barato pelo preço comparável). Cada ponto leva o preço comparável (R$/kg quando dá) e o do
+    pacote. `secao` = aba de onde a pessoa veio: 'carnes' é só a peso; 'bandeja' é só pacote."""
     conn = _conn()
     try:
-        atuais = conn.execute(
-            """SELECT p.mercado_id, p.cod_interno, p.nome, p.preco, p.coletado_em,
-                      m.nome AS mercado, m.cor_badge
-               FROM pereciveis p JOIN mercados m ON m.id = p.mercado_id WHERE m.ativo = 1"""
-        ).fetchall()
         por_mercado: dict[str, dict] = {}
-        for r in atuais:
-            if database.chave_fresco(r["nome"]) != chave:
+        for r in _frescos(conn):
+            if r["chave"] != chave or (secao in ("carnes", "bandeja") and not _na_secao(r, secao)):
                 continue
             cur = por_mercado.get(r["mercado"])
-            if cur is None or r["preco"] < cur["preco"]:
-                por_mercado[r["mercado"]] = {
-                    "mercado_id": r["mercado_id"], "cod_interno": r["cod_interno"],
-                    "cor_badge": r["cor_badge"], "preco": r["preco"], "coletado_em": r["coletado_em"]}
+            if cur is None or r["comp"] < cur["comp"]:
+                por_mercado[r["mercado"]] = r
         series = []
         for merc, v in por_mercado.items():
-            pontos = [{"preco": round(h["preco"], 2), "coletado_em": h["coletado_em"]}
-                      for h in conn.execute(
-                          "SELECT preco, coletado_em FROM pereciveis_hist "
-                          "WHERE mercado_id = ? AND cod_interno = ? ORDER BY coletado_em",
-                          (v["mercado_id"], v["cod_interno"]))]
+            pontos = [dict(h) for h in conn.execute(
+                "SELECT preco, coletado_em FROM pereciveis_hist WHERE mercado_id = ? AND cod_interno = ? "
+                "ORDER BY coletado_em", (v["mercado_id"], v["cod_interno"])).fetchall()]
             # âncora: o histórico só guarda MUDANÇAS; junta o preço ATUAL como último ponto
             if not pontos or pontos[-1]["coletado_em"] != v["coletado_em"]:
-                pontos.append({"preco": round(v["preco"], 2), "coletado_em": v["coletado_em"]})
-            series.append({"mercado": merc, "cor_badge": v["cor_badge"], "pontos": pontos})
+                pontos.append({"preco": v["preco"], "coletado_em": v["coletado_em"]})
+            fator = v["comp"] / v["preco"] if v["preco"] else 1   # pacote -> R$/kg (o peso é o do nome, não muda)
+            series.append({"mercado": merc, "cor_badge": v["cor_badge"], "pontos": [
+                {"preco": round(p["preco"] * fator, 2), "pacote": round(p["preco"], 2), "coletado_em": p["coletado_em"]}
+                for p in pontos]})
         return {"chave": chave, "series": series}
     finally:
         conn.close()
@@ -2058,23 +1930,16 @@ def _fresco_chave(ean: str) -> str:
 def _ranking_fresco(conn: sqlite3.Connection, chave: str) -> list[dict]:
     """Ranking (menor preço por mercado, em R$/kg quando dá) de um item FRESCO,
     casado pela chave de agrupamento. Espelha _ranking_enriquecido, mas p/ perecíveis."""
-    rows = conn.execute(
-        """SELECT p.nome, p.preco, p.unidade, p.url,
-                  m.id AS mercado_id, m.slug AS mercado_slug, m.nome AS mercado, m.cor_badge, m.plataforma
-           FROM pereciveis p JOIN mercados m ON m.id = p.mercado_id WHERE m.ativo = 1"""
-    ).fetchall()
     por_mercado: dict[str, dict] = {}
-    for r in rows:
-        if database.chave_fresco(r["nome"]) != chave:
+    for r in _frescos(conn):
+        if r["chave"] != chave:
             continue
-        comp, rotulo = _preco_comparavel(r["preco"], r["unidade"], r["nome"],
-                                         r["plataforma"] if "plataforma" in r.keys() else None)
         cur = por_mercado.get(r["mercado_slug"])
-        if cur is None or comp < cur["preco"]:
+        if cur is None or r["comp"] < cur["preco"]:
             por_mercado[r["mercado_slug"]] = {
                 "mercado_id": r["mercado_id"], "mercado_slug": r["mercado_slug"],
                 "mercado": r["mercado"], "cor_badge": r["cor_badge"],
-                "preco": round(comp, 2), "rotulo": rotulo, "url": r["url"]}
+                "preco": round(r["comp"], 2), "rotulo": r["rotulo"], "url": r["url"]}
     return sorted(por_mercado.values(), key=lambda x: x["preco"])
 
 
@@ -2322,6 +2187,24 @@ def cesta(authorization: str | None = Header(None), mercados: str | None = None)
         conn.close()
 
 
+@app.get("/cesta/resumo")
+def cesta_resumo(response: Response, authorization: str | None = Header(None)):
+    """O que o topo do app mostra: quais itens estão na lista e quantos chegaram ao preço-alvo. É chamado a cada
+    toque no "+", então não refaz a comparação inteira do /cesta."""
+    _resposta_privada(response)
+    conn = _conn()
+    try:
+        uid = _uid_do_header(authorization)
+        itens = conn.execute("SELECT ean, preco_alvo FROM lista WHERE user_id = ? ORDER BY criado_em DESC", (uid,)).fetchall() if uid else []
+        alvos = {it["ean"]: it["preco_alvo"] for it in itens if it["preco_alvo"] is not None}
+        rk = _rankings_lote(conn, [e for e in alvos if not _eh_fresco_key(e)])
+        menor = {e: (rk.get(e) or (_ranking_fresco(conn, _fresco_chave(e)) if _eh_fresco_key(e) else [])) for e in alvos}
+        return {"itens": [it["ean"] for it in itens],
+                "alertas": sum(1 for e, alvo in alvos.items() if menor[e] and menor[e][0]["preco"] < alvo)}
+    finally:
+        conn.close()
+
+
 @app.get("/mercados")
 def mercados_lista():
     """Mercados ativos com logo (quando temos o arquivo em front/logos/{slug}.png)."""
@@ -2472,7 +2355,10 @@ _RE_EAN = re.compile(r"[0-9]{8,14}")
 
 def _foto_morta(url: str) -> bool:
     """True só se o endereço responde 404/410 (HEAD e, pra confirmar, um GET de 1 byte).
-    Erro de rede/DNS não conta: pode ser passageiro."""
+    Erro de rede/DNS não conta: pode ser passageiro. Foto do Pague Menos não se confere daqui:
+    o servidor nunca acessa os endereços dele (a coleta, que roda na nuvem, troca a foto)."""
+    if re.search(r"paguemenos|convertiez", url):
+        return False
     try:
         if _FOTO_HTTP.head(url).status_code not in (404, 410):
             return False
@@ -2892,23 +2778,11 @@ def _proc_payment(payment_id) -> None:
         # "payment") e em _proc_authorized_payment (aviso da fatura). Os dois gravam com a
         # chave = id do PAGAMENTO, então cada cobrança libera 30 dias uma vez só (antes, 60).
         md = pay.get("metadata") or {}
-        assinatura = tipo != "parcelado" and (
-            (pay.get("point_of_interaction") or {}).get("type") == "SUBSCRIPTIONS"
-            or pay.get("operation_type") == "recurring_payment"
-            or bool(md.get("preapproval_id")))
+        assinatura = _e_assinatura(pay)
         forma = _forma_pagamento(pay, assinatura)
         parcelado = tipo == "parcelado"   # anual no cartão: pagamento único (à vista ou parcelado), não renova
         if parcelado:
             forma = "cartao"
-        # bônus do Pix anual: só com ref nova ":pix" e pago de fato no Pix. Vale o bônus gravado no
-        # pedido (o que a pessoa viu), com teto fixo; mudar BONUS_PIX_ANUAL_DIAS só afeta pedidos novos
-        bonus = 0
-        if tipo == "pix" and forma == "pix":
-            try:
-                prometido = int(ext[3]) if len(ext) > 3 else 0
-            except ValueError:
-                prometido = 0
-            bonus = max(0, min(prometido, BONUS_PIX_MAX_DIAS)) if plano_id == "anual" else 0
         chave = str(pay.get("id") or payment_id)
         conn = _conn()
         try:
@@ -2919,7 +2793,7 @@ def _proc_payment(payment_id) -> None:
                     _estende_assinatura(conn, uid, plano_id, mp_status="authorized",
                                         preapproval_id=md.get("preapproval_id") or None)
                 elif novo:   # Pix, à vista ou anual parcelado: 'approved' = não renova sozinho
-                    _estende_assinatura(conn, uid, plano_id, mp_status="approved", dias_extra=bonus)
+                    _estende_assinatura(conn, uid, plano_id, mp_status="approved", dias_extra=_bonus_do_pagamento(pay, plano_id))
                 # funil (A1): 1ª cobrança aprovada = "assinatura paga". SAVEPOINT próprio e sem levantar
                 # erro: se a anotação falhar, o evento e os dias do pagamento seguem gravados
                 compra = _funil_pagamento(conn, uid, plano_id, chave, valor=pay.get("transaction_amount"),
@@ -2930,17 +2804,31 @@ def _proc_payment(payment_id) -> None:
                 # Programa de Parceiros: comissão de quem indicou (nunca levanta erro)
                 parceiros.registrar_pagamento(conn, uid, chave, pay.get("transaction_amount"), plano_id, pay,
                                               pay.get("date_approved"))
+                _conferir_indicacoes(conn)
             _avisa_compra(conn, compra)   # A3: Meta/Google depois do commit, só com aceite; nunca levanta erro
         finally:
             conn.close()
     elif status in ("refunded", "charged_back") and uid:
-        # dinheiro devolvido ou contestado: só o Programa de Parceiros reage (o plano segue como está)
+        # dinheiro devolvido ou contestado (Termos 8.1): acaba o acesso que ESSE pagamento deu, a renovação dele no
+        # cartão para e a comissão do parceiro cai
         chave = str(pay.get("id") or payment_id)
         conn = _conn()
         try:
-            if _registra_evento(conn, chave, "payment", status, uid, plano_id,
-                                pay.get("transaction_amount"), pay):
+            agora = datetime.now(timezone.utc).isoformat()
+            with _transacao(conn):   # aviso + dias juntos: se cair no meio, o reenvio desconta
+                fim = _fim_sem(conn, uid, chave)   # antes de anotar a devolução: ainda enxerga os dias dele
+                novo = _registra_evento(conn, chave, "payment", status, uid, plano_id,
+                                        pay.get("transaction_amount"), pay)
+                if novo and fim:
+                    conn.execute("UPDATE profiles SET plano_expira_em = ?, atualizado_em = ? WHERE id = ?",
+                                 (fim.isoformat(), agora, uid))
+            if novo:
                 parceiros.registrar_estorno(conn, chave, status)
+            pre = _assinatura_do_pagamento(pay) if _e_assinatura(pay) else None
+            if pre:
+                _mp_cancela(pre)   # não deu certo: erro -> o Mercado Pago avisa de novo e tenta outra vez
+                conn.execute("UPDATE profiles SET mp_status = 'cancelled', atualizado_em = ? "
+                             "WHERE id = ? AND mp_preapproval_id = ? AND mp_status = 'authorized'", (agora, uid, pre))
         finally:
             conn.close()
 
@@ -3094,17 +2982,10 @@ def assinatura_cancelar(authorization: str | None = Header(None)):
         if not pid:
             raise HTTPException(status_code=400, detail="Sem assinatura recorrente ativa")
         try:
-            res = _mp().preapproval().update(pid, {"status": "cancelled"}) or {}
-        except Exception as e:  # noqa: BLE001
+            _mp_cancela(pid)
+        except Exception as e:  # noqa: BLE001 — sem certeza de que parou, NÃO grava 'cancelado'
             logging.getLogger("api").warning("mp cancelar: %s", e)
             raise HTTPException(status_code=502, detail="Falha ao cancelar no Mercado Pago")
-        if not 200 <= int(res.get("status") or 0) < 300:
-            # o SDK não levanta erro em 4xx: confere no MP (já cancelada ou inexistente = nada
-            # mais é cobrado); em qualquer outro caso NÃO grava 'cancelado'
-            cod, sub = _mp_get_cod(f"/preapproval/{pid}")
-            if not (cod == 404 or (cod == 200 and sub.get("status") == "cancelled")):
-                logging.getLogger("api").warning("mp cancelar %s: %s", pid, res)
-                raise HTTPException(status_code=502, detail="Falha ao cancelar no Mercado Pago")
         conn.execute("UPDATE profiles SET mp_status='cancelled', atualizado_em=? WHERE id=?",
                      (datetime.now(timezone.utc).isoformat(), uid))
         _funil_cancelou(conn, uid, pid, via="app")   # funil (A1): só conta quem já pagou no cartão
@@ -3115,7 +2996,8 @@ def assinatura_cancelar(authorization: str | None = Header(None)):
 
 
 @app.post("/trial/iniciar")
-def trial_iniciar(request: Request, authorization: str | None = Header(None), body: dict | None = Body(None)):
+def trial_iniciar(request: Request, response: Response, authorization: str | None = Header(None),
+                  body: dict | None = Body(None)):
     """Começa o reverse trial no servidor (o cliente não escreve mais profiles). Só libera se
     ainda não usou o trial e está no grátis. Quem chegou por indicação (indicado_por setado)
     ganha o TRIAL DOBRADO (TRIAL_DIAS_INDICADO). Idempotente-ish: se já é assinante/trial,
@@ -3135,6 +3017,13 @@ def trial_iniciar(request: Request, authorization: str | None = Header(None), bo
         if r["trial_usado"] or r["plano"] == "trial":
             return {"ok": False, "plano": r["plano"], "trial_ini": r["trial_ini"],
                     "motivo": "trial_ja_usado"}
+        if request.cookies.get(COOKIE_TESTE):   # outra conta já testou neste aparelho
+            return {"ok": False, "plano": r["plano"], "motivo": "aparelho_ja_testou",
+                    "msg": "Este aparelho já usou o teste grátis."}
+        if _email_ja_testou(conn, uid):
+            conn.execute("UPDATE profiles SET trial_usado = true WHERE id = ?", (uid,))
+            return {"ok": False, "plano": r["plano"], "motivo": "email_ja_testou",
+                    "msg": "Esse e-mail já usou o teste grátis."}
         dias = TRIAL_DIAS_INDICADO if (r["indicado_por"] or "").strip() else TRIAL_DIAS_PADRAO
         agora = datetime.now(timezone.utc).isoformat()
         conn.execute(
@@ -3143,7 +3032,64 @@ def trial_iniciar(request: Request, authorization: str | None = Header(None), bo
         # funil (A1/A3): conta + teste; nunca levanta erro. Corpo opcional {consent, fbp, fbc}: a escolha
         # deste aparelho. Aviso ao Meta só com aceite (aparelho + conta); IP/navegador só se este aparelho aceitou
         _funil_teste(conn, uid, navegador=_navegador_do_pedido(request, body))
+        response.set_cookie(COOKIE_TESTE, "1", max_age=2 * 365 * 86400, path="/", samesite="lax",
+                            secure=PUBLIC_BASE_URL.startswith("https"))
         return {"ok": True, "plano": "trial", "trial_ini": agora, "trial_dias": dias}
+    finally:
+        conn.close()
+
+
+COOKIE_TESTE = "pp_teste"   # marca o aparelho que já usou o teste grátis (está na lista da página de Privacidade)
+
+
+def _email_ja_testou(conn, uid) -> bool:
+    """O mesmo e-mail já usou o teste em outra conta? "+algo" cai na mesma caixa de entrada e, no Gmail, os pontos também:
+    a.b+2@gmail.com é ab@gmail.com."""
+    if _sqlite(conn):
+        return False
+    caixa = ("(CASE WHEN split_part(lower(u.email), '@', 2) IN ('gmail.com', 'googlemail.com') "
+             "THEN replace(split_part(split_part(lower(u.email), '@', 1), '+', 1), '.', '') || '@gmail.com' "
+             "ELSE split_part(split_part(lower(u.email), '@', 1), '+', 1) || '@' || split_part(lower(u.email), '@', 2) END)")
+    return conn.execute(
+        f"SELECT 1 FROM auth.users u JOIN profiles p ON p.id = u.id WHERE p.trial_usado AND u.id <> ?::uuid "
+        f"AND {caixa} = (SELECT {caixa} FROM auth.users u WHERE u.id = ?::uuid) LIMIT 1", (uid, uid)).fetchone() is not None
+
+
+@app.post("/conta/apagar")
+def conta_apagar(body: dict = Body(...), authorization: str | None = Header(None)):
+    """Apaga a conta de quem pediu (Privacidade, item 8). Antes, para a cobrança no cartão. Some tudo o que é da pessoa;
+    ficam só os comprovantes de pagamento (mp_eventos e as comissões já geradas), pelo prazo da lei."""
+    uid = _uid_do_header(authorization)
+    if not uid:
+        raise HTTPException(status_code=401, detail="Entre na sua conta primeiro")
+    if str((body or {}).get("confirma") or "").strip().upper() != "APAGAR":
+        raise HTTPException(status_code=400, detail="Escreva APAGAR para confirmar")
+    conn = _conn()
+    try:
+        r = conn.execute("SELECT is_admin, mp_preapproval_id, mp_status FROM profiles WHERE id = ?", (uid,)).fetchone()
+        if not r:
+            raise HTTPException(status_code=404, detail="Conta não encontrada")
+        if r["is_admin"]:
+            raise HTTPException(status_code=409, detail="Esta é a conta da gestão. Ela não pode ser apagada pelo app.")
+        if parceiros.e_parceiro(conn, uid):
+            raise HTTPException(status_code=409, detail="Sua conta é de parceiro. Para apagar, escreva para "
+                                "poupouaplicativo@gmail.com: antes a gente acerta o que você tem a receber.")
+        if r["mp_preapproval_id"] and r["mp_status"] != "cancelled":   # até a que nem começou: não pode cobrar depois
+            try:
+                _mp_cancela(r["mp_preapproval_id"])
+            except Exception as e:  # noqa: BLE001 — sem certeza de que a cobrança parou, NÃO apaga
+                logging.getLogger("api").warning("apagar conta, cancelar no mp: %s", e)
+                raise HTTPException(status_code=502, detail="Não consegui parar a cobrança do cartão agora, então não apaguei "
+                                    "nada. Tente de novo em alguns minutos.")
+            conn.execute("UPDATE profiles SET mp_status = 'cancelled' WHERE id = ?", (uid,))
+        with _transacao(conn):   # tudo ou nada
+            parceiros.cliente_saiu(conn, uid)
+            for tabela in ("push_subs", "acessos", "funil_eventos"):
+                conn.execute(f"DELETE FROM {tabela} WHERE user_id::text = ?", (uid,))
+            conn.execute("DELETE FROM auth.users WHERE id = ?::uuid", (uid,))   # leva junto perfil, lista, favoritos e login
+        _tok_cache.pop(authorization.split()[1], None)
+        _email_cache.pop(authorization.split()[1], None)
+        return {"ok": True}
     finally:
         conn.close()
 
@@ -3199,6 +3145,9 @@ def admin_toggle_mercado(slug: str, body: dict = Body(...), authorization: str |
             raise HTTPException(status_code=403, detail="Acesso restrito")
         ativo = 1 if (body or {}).get("ativo") else 0
         conn.execute("UPDATE mercados SET ativo = ? WHERE slug = ?", (ativo, slug))
+        database.rebuild_resumo(conn)   # "em N mercados" e o menor preço de cada produto mudam junto
+        with _MEMO_TRAVA:
+            _MEMO.clear()               # as listas guardadas ainda tinham o mercado de antes
         return {"ok": True, "slug": slug, "ativo": bool(ativo)}
     finally:
         conn.close()
@@ -3212,6 +3161,7 @@ def admin_metricas(authorization: str | None = Header(None)):
             raise HTTPException(status_code=403, detail="Acesso restrito")
         def n(sql):
             return conn.execute(sql).fetchone()["n"]
+        _conferir_indicacoes(conn)
         return {
             "usuarios": n("SELECT COUNT(*) n FROM profiles"),
             "assinantes": n("SELECT COUNT(*) n FROM profiles WHERE plano = 'assinante'"),
@@ -3249,7 +3199,7 @@ def _dt_utc(v):
 
 # ===== ABA ANÚNCIOS do /gestao (Fase A1) =====
 _TIPOS_ANUNCIO = ("anuncio", "google_sem_utm", "meta_sem_utm")
-_ORDEM_TIPO = {"anuncio": 0, "google_sem_utm": 1, "meta_sem_utm": 2, "indicacao": 3, "sem_origem": 4, "teste": 5}
+_ORDEM_TIPO = {"anuncio": 0, "google_sem_utm": 1, "meta_sem_utm": 2, "paginas": 3, "indicacao": 4, "sem_origem": 5, "teste": 6}
 _PASSOS = ("visitas", "contas", "testes", "checkouts", "pagas")
 _ETAPA_PASSO = {"conta_criada": "contas", "teste_iniciado": "testes", "checkout_aberto": "checkouts",
                 "assinatura_paga": "pagas"}
@@ -3267,6 +3217,8 @@ def _rotulo_origem(o) -> tuple:
     u = {k: str(o.get(k) or "").strip() for k in _UTM_CAMPOS}
     if "teste" in (u["utm_source"].lower(), u["utm_campaign"].lower(), u["utm_content"].lower()):
         return "teste", "Teste (fora dos totais)", "teste"
+    if u["utm_source"] == "paginas-de-preco":
+        return "p", "Páginas de preço (busca do Google)", "paginas"
     if any(u.values()):
         f, c, a = u["utm_source"], u["utm_campaign"], u["utm_content"]
         return f"a|{f.lower()}|{c.lower()}|{a.lower()}", (a or c or f or "Anúncio sem nome"), "anuncio"
@@ -3378,7 +3330,7 @@ def admin_anuncios(semanas: int = 8, authorization: str | None = Header(None)):
         desde = conn.execute("SELECT MIN(dia) AS d FROM acessos WHERE clique IS NOT NULL").fetchone()["d"]
         return {"semanas": lista, "desde": desde,
                 "anuncios": resumo([g for g in gs if g["tipo"] in _TIPOS_ANUNCIO]),
-                "fora": resumo([g for g in gs if g["tipo"] in ("indicacao", "sem_origem")]),
+                "fora": resumo([g for g in gs if g["tipo"] in ("paginas", "indicacao", "sem_origem")]),
                 "tudo": resumo([g for g in gs if g["tipo"] != "teste"]),
                 "grupos": [{"titulo": g["titulo"], "tipo": g["tipo"], "fonte": g["fonte"], "campanha": g["campanha"],
                             "anuncio": g["anuncio"], **resumo([g])} for g in gs],
@@ -3584,7 +3536,12 @@ def admin_coleta_historico(dias: int = 14, authorization: str | None = Header(No
         por: dict = {}
         for r in rows:
             por.setdefault(r["slug"], {})[r["dia"]] = {"pct": r["pct"], "horas": r["horas"]}
-        return {"dias": lista_dias, "mercados": por}
+        copia = conn.execute("SELECT valor FROM app_config WHERE chave = 'copia_pc'").fetchone()   # arquivar_historico.py
+        queda = None
+        if not _sqlite(conn) and conn.execute("SELECT to_regclass('privado.site_vigia') AS t").fetchone()["t"]:
+            q = conn.execute("SELECT fora_desde, voltou_em FROM privado.site_vigia").fetchone()   # vigia_site.sql
+            queda = {"desde": _iso(q["fora_desde"]), "voltou": _iso(q["voltou_em"])} if q and q["fora_desde"] else None
+        return {"dias": lista_dias, "mercados": por, "copia_pc": copia["valor"] if copia else None, "queda": queda}
     finally:
         conn.close()
 
@@ -3593,7 +3550,7 @@ def admin_coleta_historico(dias: int = 14, authorization: str | None = Header(No
 def gestao():
     """Página SEPARADA de administração (login próprio, sem link no app do cliente).
     A trava real continua nos endpoints /admin/* (checam is_admin); esta página é só a casca."""
-    return FileResponse(RAIZ / "front" / "admin.html")
+    return FileResponse(RAIZ / "front" / "admin.html", headers={"Cache-Control": "no-cache"})
 
 
 # ===================== PUSH (notificações no celular, mesmo com o app fechado) =====================
@@ -3602,35 +3559,62 @@ def _vapid_cfg(conn):
         "SELECT chave, valor FROM app_config WHERE chave IN "
         "('vapid_public','vapid_private','vapid_subject')")}
     return (rows.get("vapid_public"), rows.get("vapid_private"),
-            rows.get("vapid_subject") or "mailto:contato@poupou.app")
+            rows.get("vapid_subject") or "mailto:poupouaplicativo@gmail.com")
 
 
-def _enviar_push(conn, uid, titulo, corpo, url="/"):
-    """Envia push a TODAS as assinaturas do usuário. Remove as mortas (404/410)."""
+# Só os serviços de notificação dos navegadores: sem esta lista, uma conta mal-intencionada cadastrava um endereço dela
+# e deixava o servidor preso esperando uma resposta que nunca chega.
+_PUSH_HOSTS = ("fcm.googleapis.com", "jmt17.google.com", "updates.push.services.mozilla.com", "web.push.apple.com")
+_PUSH_MAX = 10       # aparelhos por conta (fica com os mais novos)
+_PUSH_ESPERA = 5     # segundos por aparelho
+
+
+def _push_endereco_ok(endpoint: str) -> bool:
+    try:
+        u = urlsplit(endpoint)
+        return (len(endpoint) < 1000 and u.scheme == "https" and u.port in (None, 443) and not u.username
+                and (u.hostname in _PUSH_HOSTS or (u.hostname or "").endswith(".notify.windows.com")))
+    except ValueError:
+        return False
+
+
+def _enviar_push(conn, uid, titulo, corpo, url="/", solta=False, tag="poupou") -> int:
+    """Manda a notificação para todos os aparelhos da pessoa e apaga os que não existem mais (404/410). Devolve quantos
+    receberam. `solta`: fecha a conexão do banco antes de esperar os serviços de notificação (quem chamou não a usa mais).
+    `tag`: uma notificação nova troca a anterior da mesma tag, em vez de empilhar."""
     from pywebpush import WebPushException, webpush
-    _pub, priv, subject = _vapid_cfg(conn)
-    if not priv:
+    try:
+        _pub, priv, subject = _vapid_cfg(conn)
+        subs = [s for s in conn.execute("SELECT endpoint, p256dh, auth FROM push_subs WHERE user_id = ? ORDER BY criado_em "
+                                        "DESC LIMIT ?", (uid, _PUSH_MAX)).fetchall() if _push_endereco_ok(s["endpoint"])]
+    finally:
+        if solta:
+            conn.close()
+    if not (priv and subs):
         return 0
-    subs = conn.execute("SELECT endpoint, p256dh, auth FROM push_subs WHERE user_id = ?",
-                        (uid,)).fetchall()
-    base_url = PUBLIC_BASE_URL or ""
-    payload = json.dumps({"title": titulo, "body": corpo, "url": url,
-                          "icon": base_url + "/icons/icon-v2-192.png",
-                          "badge": base_url + "/icons/badge.png"})
-    enviados = 0
-    for s in subs:
+    dados = json.dumps({"title": titulo, "body": corpo, "url": url, "tag": tag, "icon": PUBLIC_BASE_URL + "/icons/icon-v2-192.png",
+                        "badge": PUBLIC_BASE_URL + "/icons/badge.png"})
+
+    def manda(s):
         try:
-            webpush(subscription_info={"endpoint": s["endpoint"],
-                                       "keys": {"p256dh": s["p256dh"], "auth": s["auth"]}},
-                    data=payload, vapid_private_key=priv, vapid_claims={"sub": subject})
-            enviados += 1
+            webpush(subscription_info={"endpoint": s["endpoint"], "keys": {"p256dh": s["p256dh"], "auth": s["auth"]}},
+                    data=dados, vapid_private_key=priv, vapid_claims={"sub": subject}, timeout=_PUSH_ESPERA, ttl=43200)
+            return "ok"
         except WebPushException as e:
-            code = getattr(getattr(e, "response", None), "status_code", None)
-            if code in (404, 410):
-                conn.execute("DELETE FROM push_subs WHERE endpoint = ?", (s["endpoint"],))
+            return "morto" if getattr(getattr(e, "response", None), "status_code", None) in (404, 410) else ""
         except Exception:  # noqa: BLE001
-            pass
-    return enviados
+            return ""
+    with ThreadPoolExecutor(max_workers=min(5, len(subs))) as ex:
+        res = list(ex.map(manda, subs))
+    mortos = [s["endpoint"] for s, r in zip(subs, res) if r == "morto"]
+    if mortos:
+        c = _conn() if solta else conn
+        try:
+            c.execute(f"DELETE FROM push_subs WHERE endpoint IN ({','.join('?' * len(mortos))})", tuple(mortos))
+        finally:
+            if solta:
+                c.close()
+    return res.count("ok")
 
 
 @app.get("/push/config")
@@ -3653,13 +3637,16 @@ def push_subscribe(sub: dict = Body(...), authorization: str | None = Header(Non
         endpoint = (sub.get("endpoint") or "").strip()
         keys = sub.get("keys") or {}
         p256dh, auth = keys.get("p256dh"), keys.get("auth")
-        if not (endpoint and p256dh and auth):
+        if not (_push_endereco_ok(endpoint) and isinstance(p256dh, str) and isinstance(auth, str)
+                and 0 < len(p256dh) < 200 and 0 < len(auth) < 100):
             raise HTTPException(status_code=400, detail="assinatura inválida")
         conn.execute(
             "INSERT INTO push_subs (user_id, endpoint, p256dh, auth, criado_em) VALUES (?,?,?,?,?) "
             "ON CONFLICT (endpoint) DO UPDATE SET user_id=excluded.user_id, "
             "p256dh=excluded.p256dh, auth=excluded.auth",
             (uid, endpoint, p256dh, auth, datetime.now(timezone.utc).isoformat()))
+        conn.execute("DELETE FROM push_subs WHERE user_id = ? AND endpoint NOT IN (SELECT endpoint FROM push_subs "
+                     "WHERE user_id = ? ORDER BY criado_em DESC LIMIT ?)", (uid, uid, _PUSH_MAX))
         return {"ok": True}
     finally:
         conn.close()
@@ -3678,19 +3665,23 @@ def push_unsubscribe(sub: dict = Body(None), authorization: str | None = Header(
         conn.close()
 
 
+_PUSH_TESTES: dict = {}   # uid -> quando pediu o último teste
+
+
 @app.post("/push/test")
 def push_test(authorization: str | None = Header(None)):
-    conn = _conn()
-    try:
-        uid = _uid_do_header(authorization)
-        if not uid:
-            raise HTTPException(status_code=401, detail="entre primeiro")
-        n = _enviar_push(conn, uid, "PouPou 🛒",
-                         "Notificações ativadas! É assim que a gente vai te avisar de queda de preço.",
-                         "/")
-        return {"ok": True, "enviados": n}
-    finally:
-        conn.close()
+    uid = _uid_do_header(authorization)
+    if not uid:
+        raise HTTPException(status_code=401, detail="entre primeiro")
+    agora = time.time()
+    if agora - _PUSH_TESTES.get(uid, 0) < 10:
+        raise HTTPException(status_code=429, detail="espere alguns segundos")
+    if len(_PUSH_TESTES) > 1000:
+        _PUSH_TESTES.clear()
+    _PUSH_TESTES[uid] = agora
+    n = _enviar_push(_conn(), uid, "PouPou 🛒", "Notificações ativadas! É assim que a gente vai te avisar de queda de preço.",
+                     "/", solta=True)
+    return {"ok": True, "enviados": n}
 
 
 @app.get("/indicacao/status")
@@ -3785,6 +3776,11 @@ def pwa_sw():
                         headers={"Cache-Control": "no-cache", "Service-Worker-Allowed": "/"})
 
 
+@app.get("/favicon.ico")
+def favicon():
+    return FileResponse(RAIZ / "front" / "icons" / "favicon.ico", headers={"Cache-Control": "public, max-age=604800"})
+
+
 @app.get("/icons/{fname}")
 def pwa_icon(fname: str):
     base = (RAIZ / "front" / "icons").resolve()
@@ -3834,11 +3830,11 @@ def _front_versao() -> tuple[str, str]:
 
 
 @app.get("/")
-def home():
+def home(request: Request):
     # no-cache no HTML: garante que atualizações (manifest/ícones/SW) sempre cheguem ao navegador
     html, versao = _front_versao()
     html = html.replace("</head>", f'<meta name="app-versao" content="{versao}"></head>', 1)
-    return HTMLResponse(html, headers={"Cache-Control": "no-cache"})
+    return HTMLResponse(paginas.com_codigo(html, request, "ref"), headers={"Cache-Control": "no-cache"})
 
 
 @app.get("/ajuda")
@@ -3890,3 +3886,8 @@ parceiros.configurar(conn=lambda: _conn(), uid=_uid_do_header, email=_email_do_h
                      preco_mensal=PLANOS["mensal"]["valor"], preco_anual=PLANOS["anual"]["valor"])
 app.include_router(parceiros.router)
 app.include_router(recrutadores.router)   # campanha dos motoqueiros (/parceiros?r=CODIGO)
+
+# ===================== PÁGINAS DE PREÇO PARA O GOOGLE (api/paginas.py) =====================
+paginas.configurar(conn=lambda: _conn(), memo=_memo, frescos=_frescos, agrupar=_agrupar_pereciveis, produto=produto,
+                   historico=historico, site=PUBLIC_BASE_URL, raiz=RAIZ)
+app.include_router(paginas.router)

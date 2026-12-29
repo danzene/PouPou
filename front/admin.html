@@ -176,6 +176,7 @@
   .it .tx{ flex:1; min-width:0; }
   .it .tx b{ display:block; font-size:14.5px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
   .it .tx small{ display:block; font-size:12.5px; color:var(--mut); margin-top:1px; }
+  .it .tx a{ color:inherit; text-decoration:none; } .it .tx a:hover b{ text-decoration:underline; }
   .it .dir{ text-align:right; font-size:13px; color:var(--mut); white-space:nowrap; }
   .it .dir b{ display:block; font-size:15px; color:var(--ink); font-family:var(--disp); }
   .it img{ width:40px; height:40px; object-fit:contain; border-radius:8px; background:var(--surface-2); flex:none; }
@@ -412,19 +413,20 @@ function abrirPainel(metricas){
 async function carregar(){
   const b=$("#btnAtualizar"); b.classList.add("gira"); b.disabled=true;
   if(!D.coleta) $("#painel").innerHTML=`<div class="kpis">${'<div class="sk"></div>'.repeat(4)}</div>`;
-  const [met,col,usu,mkt,ace,din,bus,ind,his,anu,tem]=await Promise.all([
+  const [met,col,usu,mkt,ace,din,bus,ind,his,anu,tem,qua]=await Promise.all([
     D.metricas&&D._primeira!==false?Promise.resolve(D.metricas):getJ("/admin/metricas"),
     getJ("/admin/coleta"), getJ("/admin/usuarios"), getJ("/admin/mercados"),
     getJ("/admin/acessos?dias=30"), getJ("/admin/dinheiro"), getJ(`/admin/buscas?dias=${DIAS_BUSCA}`),
-    getJ("/admin/indicacoes"), getJ("/admin/coleta/historico?dias=14"), getJ(`/admin/anuncios?semanas=${SEMANAS_ANUN}`), getJ("/admin/tema")]);
+    getJ("/admin/indicacoes"), getJ("/admin/coleta/historico?dias=14"), getJ(`/admin/anuncios?semanas=${SEMANAS_ANUN}`), getJ("/admin/tema"), getJ("/admin/qualidade")]);
   D={metricas:met||D.metricas, coleta:col, usuarios:usu, mercados:mkt, acessos:ace, dinheiro:din,
-     buscas:bus, indicacoes:ind, historico:his, anuncios:anu, tema:tem, _primeira:false};
+     buscas:bus, indicacoes:ind, historico:his, anuncios:anu, tema:tem, qualidade:qua, _primeira:false};
   if(ABA==="parceiros"){ D.parceiros=await getJ("/admin/parceiros"); if(PARC_SEL) PARC_FICHA=await getJ(`/admin/parceiros/${PARC_SEL}`); }
   b.classList.remove("gira"); b.disabled=false;
   desenhar();
 }
 
 /* ---------- avisos (o que precisa de atenção agora) ---------- */
+function fiscalDe(slug){ const f=((D.qualidade||{}).fiscal||[]).find(f=>f.slug===slug); return f&&f.conferidos?{...f,pct:Math.floor(100*f.certos/f.conferidos)}:null; }
 function avisos(){
   const out=[];
   for(const x of (D.coleta&&D.coleta.mercados)||[]){
@@ -433,7 +435,11 @@ function avisos(){
     if(h>30) out.push({n:"bad",t:`${x.nome} sem coleta há ${isFinite(h)?Math.round(h)+"h":"muito tempo"}`,s:"Os preços desse mercado podem sumir do app. O robô já mandou e-mail.",aba:"mercados"});
     else if(x.pct_24h<50) out.push({n:"bad",t:`${x.nome}: só ${x.pct_24h}% dos preços atualizados`,s:"A coleta das últimas 24h veio incompleta.",aba:"mercados"});
     else if(x.pct_24h<80) out.push({n:"warn",t:`${x.nome}: ${x.pct_24h}% dos preços atualizados`,s:"Abaixo do normal, mas ainda no ar.",aba:"mercados"});
+    const f=fiscalDe(x.slug);
+    if(f&&f.pct<95) out.push({n:"bad",t:`${x.nome}: ${f.pct}% dos preços conferidos estavam certos`,s:"O fiscal corrigiu os que achou. Veja quais foram.",aba:"mercados"});
   }
+  const ult=Math.max(0,...((D.qualidade||{}).fiscal||[]).map(f=>new Date(f.quando).getTime()));
+  if(ult&&Date.now()-ult>30*3600000) out.push({n:"bad",t:`O fiscal dos preços não roda desde ${dataBR(new Date(ult).toISOString())}`,s:"Ninguém conferiu os preços nas lojas depois disso.",aba:"mercados"});
   const din=D.dinheiro;
   if(din&&din.vencendo&&din.vencendo.length){
     const pag=din.vencendo.filter(v=>v.mp_status==="approved"||v.mp_status==="authorized"||v.nao_renova);
@@ -936,14 +942,15 @@ function telaMercados(){
     const cls=!ativo?"":(horas>30||x.pct_24h<50)?"bad":x.pct_24h<80?"warn":"ok";
     const st=!ativo?`<span class="tg c">desligado</span>`:cls==="bad"?`<span class="tg r">parado</span>`:cls==="warn"?`<span class="tg a">atenção</span>`:`<span class="tg v">ok</span>`;
     const hm=(h.mercados||{})[x.slug]||{};
+    const f=fiscalDe(x.slug), duv=((D.qualidade||{}).duvidas||[]).filter(d=>d.slug===x.slug&&!d.mostrar).length;
     const quad=(h.dias||[]).map(d=>{ const v=hm[d]; const c=!v?"":(v.pct<50||(v.horas||0)>30)?"bad":v.pct<80?"warn":"ok";
       return `<i class="${c}" title="${diaCurto(d)}: ${v?v.pct+"% atualizado":"sem registro"}"></i>`; }).join("");
     return `<div class="card merc ${ativo?"":"off"}">
       <div class="l1"><span class="dot" style="background:${esc(m.cor_badge||"#93a29a")}"></span><b>${esc(x.nome)}${st}<small>${esc(x.plataforma||"")}${m.cidade?` · ${esc(m.cidade)}`:""}</small></b>
         <span class="pct num ${cls}" title="preços atualizados nas últimas 24h">${x.pct_24h}%</span>
         <label class="sw" title="${ativo?"Desligar":"Ligar"} ${esc(x.nome)} no app"><input type="checkbox" ${ativo?"checked":""} aria-label="${esc(x.nome)} ligado no app" onchange="toggleMercado('${esc(x.slug)}',this.checked)"><span class="t"></span></label></div>
-      <div class="nums"><span><b class="num">${num(x.n_no_site??x.n_produtos)}</b>no site</span><span><b class="num">${num(x.n_fora_site??0)}</b>saíram do site</span>
-        <span><b class="num">${num(x.carnes_frescas_24h)}</b>carnes 24h</span><span><b>${x.ultima?`há ${relTempo(x.ultima)}`:"nunca"}</b>última coleta</span></div>
+      <div class="nums"><span><b class="num">${num(x.n_produtos)}</b>à venda</span><span><b class="num ${f?f.pct<95?"bad":"ok":""}">${f?f.pct+"%":"—"}</b>certos no fiscal</span>
+        <span><b class="num">${num(duv)}</b>em dúvida</span><span><b>${x.ultima?`há ${relTempo(x.ultima)}`:"nunca"}</b>última coleta</span></div>
       ${h.dias&&h.dias.length?`<div class="hist" aria-label="Saúde nos últimos ${h.dias.length} dias">${quad}</div><div class="hist-l"><span>${diaCurto(h.dias[0])}</span><span>hoje</span></div>`:""}
     </div>`; }).join("");
   const ok=col.filter(x=>x.ativo&&x.pct_24h>=80).length, at=col.filter(x=>x.ativo).length;
@@ -953,7 +960,32 @@ function telaMercados(){
     <h2 class="h2">Mercados <span class="m">${ok} de ${at} ativos com coleta em dia</span></h2>
     <div class="mercs">${cards||`<div class="card vazio">Sem dados da coleta.</div>`}</div>
     <p class="aviso-info">O número grande é quanto dos preços do mercado foi confirmado nas últimas 24h. Os quadradinhos mostram cada dia (verde = em dia, amarelo = abaixo do normal, vermelho = parado). ${inicio}A chave liga ou desliga o mercado no app.</p>
+    ${cartaoQualidade()}
     ${cartaoServidor(h)}`;
+}
+/* ---------- preços: o que o fiscal corrigiu e o que a trava segurou ---------- */
+const MOTIVO={caixa:(r,menor)=>menor?`parece a unidade, os outros vendem a caixa por ${r}`:`parece a caixa, os outros cobram ${r}`,tamanho:r=>`parece outro tamanho, os outros cobram ${r}`,produto:()=>"parece outro produto",
+  longe:r=>`os outros cobram ${r}`,salto:r=>`antes era ${r}`,enfeite:()=>"o mesmo valor em muitos produtos"};
+function cartaoQualidade(){
+  const q=D.qualidade; if(!q) return "";
+  const mk={}; for(const x of (D.mercados&&D.mercados.mercados)||[]) mk[x.slug]=x;
+  const linha=(slug,nome,url,texto,dir)=>{ const m=mk[slug]||{}, u=/^https?:\/\//.test(url||"")?url:"";
+    return `<div class="it"><span class="dot" style="background:${esc(m.cor_badge||"#93a29a")}"></span><div class="tx">${u?`<a href="${esc(u)}" target="_blank" rel="noopener"><b>${esc(nome)}</b></a>`:`<b>${esc(nome)}</b>`}<small>${esc(m.nome||slug)}: ${texto}</small></div>${dir}</div>`; };
+  const conf=q.fiscal.reduce((s,f)=>s+f.conferidos,0), certos=q.fiscal.reduce((s,f)=>s+f.certos,0), quando=q.fiscal.map(f=>f.quando).sort().pop();
+  const erros=q.fiscal.flatMap(f=>(f.erros||[]).map(e=>({...e,slug:f.slug})));
+  const fora=q.duvidas.filter(d=>!d.mostrar).length;
+  const duv=listaMais("duvidas",q.duvidas,d=>linha(d.slug,d.nome||d.ean,d.url,`${brl(d.preco)}, ${(MOTIVO[d.motivo]||(()=>d.motivo))(brl(d.referencia),d.preco<d.referencia)}`,
+    `<label class="sw" title="${d.mostrar?"Tirar do":"Mostrar no"} app"><input type="checkbox" ${d.mostrar?"checked":""} aria-label="Mostrar ${esc(d.nome||d.ean)} no app" onchange="mostrarDuvida(this,'${esc(d.slug)}','${esc(d.ean)}')"><span class="t"></span></label>`));
+  const cor=listaMais("fiscal",erros,e=>linha(e.slug,e.nome,e.url,`o app mostrava ${brl(e.app)}`,`<div class="dir"><b class="num">${e.loja==null?"saiu":brl(e.loja)}</b>${e.loja==null?"não vende mais":"na loja"}</div>`));
+  return `${quando?`<h2 class="h2">Fiscal dos preços <span class="m">${dataBR(quando)} às ${hora(quando)}: ${num(certos)} certos de ${num(conf)}</span></h2><div class="card">${cor||`<div class="vazio">Nenhum preço errado.</div>`}</div>`:""}
+    <h2 class="h2">Preços em dúvida <span class="m">${num(fora)} fora do app</span></h2><div class="card">${duv||`<div class="vazio">Nenhum preço em dúvida.</div>`}</div>`;
+}
+async function mostrarDuvida(el,mercado,ean){
+  el.disabled=true;
+  try{ const r=await api("/admin/duvida",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({mercado,ean,mostrar:el.checked})});
+    toast(r.ok?(el.checked?"Preço no app.":"Preço fora do app."):r.status===404?"Esse preço não está mais em dúvida.":"Não deu certo. Tente de novo.");
+    if(r.ok||r.status===404) D.qualidade=await getJ("/admin/qualidade")||D.qualidade; }catch(e){ toast("Não deu certo. Tente de novo."); }
+  desenhar();
 }
 /* ---------- tema de época do app (Natal…) ---------- */
 function cartaoTema(){

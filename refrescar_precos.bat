@@ -1,10 +1,6 @@
 @echo off
-REM Refresh RAPIDO e LEVE de precos dos mercados VTEX (reconsulta em lote os EANs ja
-REM conhecidos via fq=alternateIds_Ean, ~40 por requisicao, poucos minutos). Poucas
-REM requisicoes -> baixo risco de bloqueio, pode rodar com frequencia.
-REM Agendado a cada 3h pra manter o preco sempre fresco entre as varreduras completas
-REM diarias (coleta_rapidos.bat). O historico so cresce quando o preco MUDA (dedup no
-REM inserir_preco), entao rodar 3/3h nao incha o banco.
-REM Os mercados vao escritos: sem eles entraria o Pague Menos, que so pode ser acessado pela nuvem.
+REM Plano B, de 3 em 3 horas: acerta os precos e tira do app o que a loja nao vende mais (o que a nuvem
+REM faz em refresh-vtex.yml). O --leve deixa de fora o Pague Menos, que so pode ser acessado pela nuvem.
 cd /d "%~dp0"
-".venv\Scripts\python.exe" refrescar.py savegnago covabra atacadao oba
+set DELAY_SEGUNDOS=0.3
+".venv\Scripts\python.exe" coletar.py --leve

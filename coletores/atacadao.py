@@ -20,10 +20,10 @@ class ColetorAtacadao(ColetorVTEX):
         kwargs.setdefault("cidade", "Campinas (Dom Pedro)")
         super().__init__(url_base=url_base, **kwargs)
 
-    def _parse_produto(self, prod: dict):
+    def _parse_produto(self, prod: dict, **opcoes):
         # O VTEX do Atacadão devolve o link no host de checkout `secure.atacadao.com.br`,
         # que não é navegável (dá erro/404). O site público é o www.
-        item = super()._parse_produto(prod)
+        item = super()._parse_produto(prod, **opcoes)
         if item is not None and item.url:
             item.url = item.url.replace("secure.atacadao.com.br", "www.atacadao.com.br")
         return item

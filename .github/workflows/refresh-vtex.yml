@@ -1,8 +1,9 @@
-name: Refresh rapido VTEX (nuvem)
+name: Precos de 3 em 3 horas (nuvem)
 
-# Refresh LEVE dos VTEX: reconsulta em lote (~40 EANs/requisicao) os produtos ja conhecidos.
-# Poucos minutos, baixo risco de bloqueio -> a cada 3h. Era a MercadoBarato-RefreshRapido.
-# Inclui o Pague Menos (VTEX desde out/2026); a varredura completa dele e o paguemenos-nuvem.yml.
+# De dia, de 3 em 3 horas: le a lista inteira das lojas de Campinas de cada mercado, acerta os precos
+# e tira do app o que a loja nao vende mais. O Pague Menos nao da a lista por loja: o refrescar.py
+# reconsulta os produtos conhecidos, e o paguemenos-nuvem.yml varre o catalogo dele.
+# De madrugada nao roda: o Dalben desliga as ofertas entre meia-noite e ~4h30.
 
 on:
   # horario: quem dispara e o pg_cron do Supabase (supabase/agendador.sql) -
@@ -10,7 +11,7 @@ on:
   workflow_dispatch: {}
 
 concurrency:
-  group: coleta-vtex
+  group: coleta-vtex       # mesmo grupo da coleta completa: nunca bate nos mesmos sites em paralelo
   cancel-in-progress: false
 
 jobs:
@@ -19,4 +20,7 @@ jobs:
     secrets: inherit
     with:
       timeout: 90
-      comandos: python refrescar.py savegnago covabra atacadao oba superpaguemenos
+      comandos: |
+        DELAY_SEGUNDOS=0.3 python coletar.py --leve || FALHOU=1
+        python refrescar.py || FALHOU=1
+        exit ${FALHOU:-0}

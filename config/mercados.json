@@ -11,7 +11,14 @@
       "loja_ref": null,
       "ativo": true,
       "classe": "coletores.savegnago:ColetorSavegnago",
-      "params": {}
+      "params": {
+        "lojas": {
+          "savegnagoiocampinas59": "13083100",
+          "savegnagoiocampinas43": "13010001",
+          "savegnagoiocampinas54": "13056100",
+          "savegnagoiocampinas61": "13083100"
+        }
+      }
     },
     {
       "slug": "covabra",
@@ -24,7 +31,11 @@
       "loja_ref": null,
       "ativo": true,
       "classe": "coletores.vtex:ColetorVTEX",
-      "params": {},
+      "params": {
+        "lojas": {
+          "covabra10": "13010001"
+        }
+      },
       "obs": "VTEX confirmado. Plugado só por config (reuso do genérico)."
     },
     {
@@ -38,7 +49,13 @@
       "loja_ref": "campinas-dom-pedro",
       "ativo": true,
       "classe": "coletores.atacadao:ColetorAtacadao",
-      "params": {},
+      "params": {
+        "lojas": {
+          "atacadaobr663": "13083100",
+          "atacadaobr677": "13076001",
+          "atacadaobr662": "13010001"
+        }
+      },
       "obs": "Atacarejo VTEX. Preço online uniforme (seller 1 = loja 663). loja_ref registrada."
     },
     {
@@ -86,6 +103,7 @@
       "ativo": true,
       "classe": "coletores.vtex:ColetorVTEX",
       "params": {
+        "por_loja": false,
         "clube_colecao": "Clube Leve Mais",
         "clube_nome": "Leve Mais"
       },
@@ -102,7 +120,12 @@
       "loja_ref": null,
       "ativo": true,
       "classe": "coletores.tenda:ColetorTenda",
-      "params": {},
+      "params": {
+        "lojas": [
+          {"id": 40, "tipo": "delivery", "cep": "13010001"},
+          {"id": 5, "tipo": "pickup", "cep": "13030710"}
+        ]
+      },
       "obs": "API própria (api.tendaatacado.com.br). Token X-Authorization gerado dinamicamente (anonymous-client + OAuth). Preço online."
     },
     {
@@ -120,7 +143,7 @@
         "org": "29",
         "domainkey": "superdalben.com.br",
         "filial": 1,
-        "cd": 1
+        "cds": [1, 3, 2]
       },
       "obs": "VIP Commerce. org=29, filial=1, cd=1. Token gerado dinamicamente (login público)."
     },
@@ -135,7 +158,16 @@
       "loja_ref": null,
       "ativo": true,
       "classe": "coletores.vtex:ColetorVTEX",
-      "params": {},
+      "params": {
+        "lojas": {
+          "obacambui1": "13024200",
+          "obacambui2": "13092123",
+          "obagalleria": "13076001",
+          "obaarborais": "13083100",
+          "obasousas": "13106000",
+          "obaamoreiras": "13035270"
+        }
+      },
       "obs": "VTEX confirmado (categorias OBA/HORTIFRUTI/ACOUGUE; ex Batata Inglesa kg). Plugado só por config."
     },
     {
@@ -165,34 +197,34 @@
       "cidade": "Campinas (RM)",
       "cor_badge": "#F58220",
       "logo_url": null,
-      "loja_ref": "cd-6",
+      "loja_ref": "cd-40",
       "ativo": true,
       "classe": "coletores.vipcommerce:ColetorVIPCommerce",
       "params": {
         "org": "67",
         "domainkey": "spanionline.com.br",
         "filial": 1,
-        "cd": 6,
+        "cds": [40, 42, 41],
         "api_base": "https://services-beta.vipcommerce.com.br/api-admin/v1"
       },
-      "obs": "VIP Commerce host -beta (services-beta.vipcommerce.com.br). org=67, filial=1, cd=6. Atacarejo, catálogo online (Campinas)."
+      "obs": "VIP Commerce host -beta (services-beta.vipcommerce.com.br). org=67, filial=1. Centros de Campinas: 40 (Dom Pedro), 42 (Jd. Paulicéia), 41 (Viracopos)."
     },
     {
       "slug": "paodeacucar",
       "nome": "Pão de Açúcar",
       "url_base": "https://www.paodeacucar.com",
       "plataforma": "gpa",
-      "cidade": "São Paulo (loja 461)",
+      "cidade": "Campinas (RM)",
       "cor_badge": "#D20041",
       "logo_url": null,
-      "loja_ref": "store-461",
+      "loja_ref": "store-621",
       "ativo": true,
       "classe": "coletores.gpa:ColetorGPA",
       "params": {
-        "store_id": 461,
+        "lojas": [621, 2863, 25, 1590],
         "limite_por_rodada": 3000
       },
-      "obs": "GPA. API pública api.vendas.gpa.digital/pa (sem auth). Busca POST /search/search por termo; EAN via GET /v4/products/ecom/{id}. Store 461 (padrão SP). Preços de referência SP."
+      "obs": "GPA. API pública api.vendas.gpa.digital/pa (sem auth). Lojas de Campinas: 621 (Barão de Itapura), 2863 (Hípica), 25 (Barão Geraldo), 1590 (Proença). As Minuto (24 e 2793) têm outro preço e ficam de fora."
     }
   ]
 }

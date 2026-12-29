@@ -25,7 +25,7 @@ from urllib.parse import quote
 
 import httpx
 
-from .base import Coletor, ItemColeta, perecivel_se_fresco
+from .base import Coletor, ItemColeta, ItemPerecivel, chave_dedup, perecivel_se_fresco
 from .vtex import ean_valido  # mesma validação de GTIN
 
 log = logging.getLogger("coletor.vipcommerce")
@@ -79,6 +79,7 @@ class ColetorVIPCommerce(Coletor):
         domainkey: str,
         filial: int = 1,
         cd: int = 1,
+        cds: list[int] | None = None,
         token_env: str = "",
         api_base: str = SERVICES,   # algumas orgs usam host -beta (ex.: Spani)
         cidade: str | None = None,
@@ -94,7 +95,15 @@ class ColetorVIPCommerce(Coletor):
         self.org = str(org)
         self.domainkey = domainkey
         self.filial = filial
-        self.cd = cd
+        # Lojas ("centros de distribuição") de Campinas, na ordem de preferência: vale o preço da
+        # primeira que tem o produto. A lista com a cidade de cada uma sai em
+        # GET {org}/filial/{f}/loja/centros_distribuicoes/retiradas — CONFIRA A CIDADE: o Spani
+        # ficou até dez/2026 com o centro 6, que é Volta Redonda (RJ), e 80% dos preços não eram daqui.
+        self.cds = list(cds or [cd])
+        self.cd = self.cds[0]
+        self.esgotados: dict[str, object] = {}
+        self.lista_inteira = True
+        self.completo = False       # True = todas as páginas vieram (o que não veio, não vende)
         self.api_base = api_base
         # token do .env é só OVERRIDE opcional; o padrão é gerar dinamicamente.
         self._token_override = os.getenv(token_env, "").strip() if token_env else ""
@@ -166,11 +175,57 @@ class ColetorVIPCommerce(Coletor):
             except ValueError:
                 return
             raizes = [d for d in dados if d.get("parent_id") is None]
-            vistos: set = set()
-            for dep in raizes:
-                cid = dep.get("classificacao_mercadologica_id")
-                categoria = mapear_categoria(dep.get("descricao"))
-                yield from self._varrer_departamento(client, cid, categoria, vistos)
+            vendendo: set = set()
+            sem: dict[str, object] = {}
+            self._falhou = not raizes
+            for self.cd in self.cds:
+                vistos: set = set()
+                for dep in raizes:
+                    cid = dep.get("classificacao_mercadologica_id")
+                    categoria = mapear_categoria(dep.get("descricao"))
+                    for item in self._varrer_departamento(client, cid, categoria, vistos):
+                        k = item.sku or chave_dedup(item)   # o número do produto é o mesmo em todas as lojas
+                        if item.esgotado:
+                            sem.setdefault(k, item)
+                        elif k not in vendendo:
+                            vendendo.add(k)
+                            yield item
+            self.esgotados = {k: i for k, i in sem.items() if k not in vendendo}
+            self.completo = not self._falhou
+
+    def perguntar(self, alvos: list) -> Iterator[tuple]:
+        """Abre o produto como o cliente faria pelo link do app, loja por loja. (alvo, item ou None se não vende)."""
+        self._token = self._token_override or mintar_token(
+            self.org, self.domainkey, api_base=self.api_base, timeout=self.timeout, contato=self.contato) or ""
+        if not self._token:
+            self.completo = False
+            return
+        self._ja_renovou = False
+        falta = list(alvos)
+        with httpx.Client(headers=self._headers(), timeout=self.timeout, follow_redirects=True) as client:
+            for self.cd in self.cds:
+                resto = []
+                for a in falta:
+                    m = re.search(r"/produto/(\d+)", a.url or "")
+                    if not m and not a.fresco:
+                        continue
+                    r = self._get(client, f"{self._base_loja}/produtos/{m.group(1) if m else a.chave}")
+                    try:                               # {"data": null} = essa loja não tem o produto
+                        d = {} if r is not None and r.status_code == 404 else r.json()["data"]
+                    except (ValueError, KeyError, TypeError, AttributeError):
+                        self.completo = False
+                        continue                       # a loja não respondeu: não conta
+                    it = self._parse(d, None) if d else None
+                    if it is None or it.esgotado or not self._e_ele(it, a):
+                        resto.append(a)
+                    else:
+                        yield a, it
+                falta = resto
+        yield from ((a, None) for a in falta)
+
+    @staticmethod
+    def _e_ele(it, alvo) -> bool:
+        return (it.cod_interno if alvo.fresco and isinstance(it, ItemPerecivel) else getattr(it, "ean", None)) == alvo.chave
 
     def _varrer_departamento(self, client, cid, categoria, vistos) -> Iterator[ItemColeta]:
         page = 1
@@ -178,11 +233,12 @@ class ColetorVIPCommerce(Coletor):
             url = (f"{self._base_loja}/classificacoes_mercadologicas/departamentos/"
                    f"{cid}/produtos?page={page}&limit=500")
             r = self._get(client, url)
-            if r is None or r.status_code not in (200, 206):
-                return
             try:
-                j = r.json()
+                j = r.json() if r is not None and r.status_code in (200, 206) else None
             except ValueError:
+                j = None
+            if j is None:
+                self._falhou = True
                 return
             data = j.get("data") or []
             if not data:
@@ -251,7 +307,7 @@ class ColetorVIPCommerce(Coletor):
                 return
             for prod in produtos:
                 item = self._parse(prod, categoria)
-                if item is not None:
+                if item is not None and not item.esgotado:
                     vistos += 1
                     yield item
 
@@ -263,10 +319,15 @@ class ColetorVIPCommerce(Coletor):
         return data if isinstance(data, list) else []
 
     def _parse(self, prod: dict, categoria: str | None):
+        item = self._ler(prod, categoria)
+        if item is not None:
+            item.esgotado = prod.get("disponivel") is False
+            item.sku = str(prod.get("produto_id") or "") or None
+        return item
+
+    def _ler(self, prod: dict, categoria: str | None):
         preco = _num(prod.get("preco"))
         if preco is None or preco <= 0:
-            return None
-        if prod.get("disponivel") is False:
             return None
         img = prod.get("imagem")
         imagem_url = f"{IMG_BASE}/{img}" if img else None
@@ -285,7 +346,11 @@ class ColetorVIPCommerce(Coletor):
         por_peso = bool(prod.get("possui_unidade_diferente")) and sigla == "KG" and peso and peso > 0
         # OFERTA ATIVA (ex.: "Ofertas fidelidade"): é o preço que o site exibe EM DESTAQUE.
         # Pra não ficar diferente do site, mostramos o preço da oferta e deixamos o normal como "de".
+        # Só a que vale para UMA unidade: em "Mais por menos" (a partir de 6) e "Leve & pague", quem compra uma paga o
+        # normal. Até dez/2026 o app mostrava 3 mil produtos do Spani com o preço de quem leva 6.
         of = prod.get("oferta") if prod.get("em_oferta") else None
+        if of and (_num(of.get("quantidade_minima")) or 1) > 1:
+            of = None
 
         if por_peso:
             # R$/kg NORMAL = preco_original (= preco/peso). Se há oferta, o site mostra o R$/kg DA OFERTA.

@@ -82,6 +82,9 @@ def main(argv: list[str]) -> int:
 
     if removidos:
         database.rebuild_resumo(conn)   # n_mercados/menor_preco sem os itens removidos
+    if database.tem_duvidas(conn):
+        conn.execute("DELETE FROM privado.precos_duvida WHERE visto_em < now() - make_interval(days => ?)", (int(LIMITE_DIAS),))
+        conn.execute("UPDATE privado.fiscal_precos SET erros = '[]' WHERE dia < current_date - 30 AND erros <> '[]'")
     conn.commit()
     conn.close()
     log.info("Fim. %d itens indisponíveis tirados do app.", removidos)

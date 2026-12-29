@@ -15,6 +15,8 @@ import time
 import unicodedata
 from pathlib import Path
 
+from analise import trava
+
 RAIZ = Path(__file__).resolve().parent.parent
 SCHEMA_SQL = Path(__file__).resolve().parent / "schema.sql"
 
@@ -29,9 +31,14 @@ def tabela_historico() -> str:
     return "precos_hist" if _pg_dsn() else "precos"
 
 
-# O Savegnago põe R$ 9,50 em tudo que acabou, até em uísque de R$ 799 (29/12/2026: 808 dos 810 produtos a esse preço
-# estavam sem estoque na loja). Fica guardado no histórico, mas não entra em gráfico nem em média.
-SEM_PRECO_FALSO = "NOT (preco = 9.5 AND mercado_id = (SELECT id FROM mercados WHERE slug = 'savegnago'))"
+# Ficam guardados no histórico, mas não entram em gráfico nem em média:
+# - o Savegnago põe R$ 9,50 em tudo que acabou, até em uísque de R$ 799 (29/12/2026: 808 dos 810 produtos a esse preço
+#   estavam sem estoque na loja);
+# - até SPANI_DE_CAMPINAS, os preços do Spani eram os da loja de Volta Redonda (RJ), para quem leva 6.
+SPANI_DE_CAMPINAS = "2026-12-29T12"
+SEM_PRECO_FALSO = (
+    "NOT (preco = 9.5 AND mercado_id = (SELECT id FROM mercados WHERE slug = 'savegnago')) AND "
+    f"NOT (coletado_em < '{SPANI_DE_CAMPINAS}' AND mercado_id = (SELECT id FROM mercados WHERE slug = 'spani'))")
 
 
 class _PgConn:
@@ -59,12 +66,25 @@ class _PgConn:
     def _q(sql: str) -> str:
         return sql.replace("%", "%%").replace("?", "%s")
 
+    @staticmethod
+    def _insiste(faz):
+        """Duas coletas mexendo nos mesmos produtos podem se travar: o Postgres desfaz uma delas, que tenta de novo."""
+        from psycopg.errors import DeadlockDetected
+        for vez in range(3):
+            try:
+                return faz()
+            except DeadlockDetected:
+                if vez == 2:
+                    raise
+                time.sleep(1 + vez)
+
     def execute(self, sql, params=()):
-        return self._c.execute(self._q(sql), params)
+        return self._insiste(lambda: self._c.execute(self._q(sql), params))
 
     def executemany(self, sql, seq):
+        linhas = list(seq)
         cur = self._c.cursor()
-        cur.executemany(self._q(sql), list(seq))
+        self._insiste(lambda: cur.executemany(self._q(sql), linhas))
         return cur
 
     def commit(self):
@@ -342,66 +362,6 @@ _SQL_INSERT_PERECIVEL_HIST = ("INSERT INTO pereciveis_hist (mercado_id, cod_inte
     "VALUES (?, ?, ?, ?, ?)")
 
 
-def upsert_produto(
-    conn: sqlite3.Connection,
-    *,
-    ean: str,
-    nome: str | None,
-    marca: str | None = None,
-    categoria: str | None = None,
-    unidade: str | None = None,
-    qtd_embalagem: float | None = None,
-    imagem_url: str | None = None,
-) -> None:
-    """Upsert por EAN. Nome canônico determinístico: o mais LONGO vence.
-
-    Não sobrescreve campos existentes com NULL (usa COALESCE), pra um mercado
-    com dado mais pobre não apagar o que outro já preencheu. A categoria é a
-    primeira observada (vem do termo-semente que achou o produto).
-    """
-    conn.execute(
-        _SQL_UPSERT_PRODUTO,
-        (ean, nome, marca, categoria, unidade, qtd_embalagem, imagem_url, _prefixo_foto(imagem_url)),
-    )
-
-
-def inserir_preco(
-    conn: sqlite3.Connection,
-    *,
-    ean: str,
-    mercado_id: int,
-    preco: float,
-    preco_por_unidade: float | None,
-    coletado_em: str,
-    origem: str = "online",
-    so_no_site: bool = False,
-    preco_de: float | None = None,
-    desconto_pct: int | None = None,
-    oferta_tipo: str | None = None,
-) -> None:
-    """Upsert em `precos_atual` (preço quente, sempre atualizado) + histórico em `precos`
-    SÓ QUANDO O PREÇO MUDA (dedup). Assim a coleta pode rodar com frequência sem inchar o
-    banco: o preço fica sempre fresco, mas o histórico só ganha linha em mudança real."""
-    # Se há desconto mas o coletor não classificou o tipo, assume 'oferta' (aberta a todos):
-    # só o VIP marca 'fidelidade' explicitamente (preço que exige cartão/app).
-    if oferta_tipo is None and desconto_pct:
-        oferta_tipo = "oferta"
-    ant = conn.execute(
-        "SELECT preco FROM precos_atual WHERE ean = ? AND mercado_id = ?", (ean, mercado_id)
-    ).fetchone()
-    mudou = ant is None or ant["preco"] is None or abs(float(ant["preco"]) - float(preco)) > 0.005
-    if mudou:  # histórico é append-only, mas só de mudanças (dedup)
-        conn.execute(
-            _SQL_INSERT_PRECO_HIST,
-            (ean, mercado_id, preco, preco_por_unidade, origem, coletado_em),
-        )
-    conn.execute(
-        _SQL_UPSERT_PRECO_ATUAL,
-        (ean, mercado_id, preco, preco_por_unidade, origem, coletado_em,
-         1 if so_no_site else 0, preco_de, desconto_pct, oferta_tipo),
-    )
-
-
 # o histórico só guarda MUDANÇAS: antes de tirar um item do preço de hoje, grava o último dia em que ele foi
 # visto. Sem isso, os dias em que o preço ficou parado sumiam do gráfico quando o produto acabava na loja.
 _ULTIMO_VISTO = {
@@ -434,9 +394,37 @@ def tirar_esgotados(conn: sqlite3.Connection, mercado_id: int, eans=(), cods=())
     return n
 
 
+def itens_do_app(conn, mercado_id: int, fresco: bool, resto: str, *params) -> list:
+    """O que o app mostra de um mercado (chave, nome, preco, url, coletado_em), para perguntar à loja."""
+    sql = ("SELECT cod_interno AS chave, nome, preco, url, coletado_em FROM pereciveis WHERE mercado_id = ? " if fresco else
+           "SELECT pa.ean AS chave, p.nome_canonico AS nome, pa.preco, l.url, pa.coletado_em FROM precos_atual pa "
+           "JOIN produtos p ON p.ean = pa.ean LEFT JOIN links l ON l.ean = pa.ean AND l.mercado_id = pa.mercado_id "
+           "WHERE pa.mercado_id = ? ")
+    return conn.execute(sql + resto, (mercado_id, *params)).fetchall()
+
+
+def tirar_nao_vistos(conn: sqlite3.Connection, mercado_id: int, desde: str) -> int:
+    """A loja acabou de dizer tudo o que vende: o que ela não confirmou sai do app."""
+    n = sum(tirar_do_app(conn, tabela, "mercado_id = ? AND coletado_em < ?", (mercado_id, desde))
+            for tabela in ("precos_atual", "pereciveis"))
+    if tem_duvidas(conn):
+        conn.execute("DELETE FROM privado.precos_duvida WHERE mercado_id = ? AND visto_em < ?::timestamptz",
+                     (mercado_id, desde))
+    conn.commit()
+    return n
+
+
 def rebuild_resumo(conn: sqlite3.Connection) -> None:
     """Recomputa produtos.n_mercados e produtos.menor_preco a partir de precos_atual.
-    Chamar ao fim de cada coleta (rápido: precos_atual tem ~1 linha por produto+mercado)."""
+    Chamar ao fim de cada coleta. No Postgres só grava o produto que mudou."""
+    if isinstance(conn, _PgConn):
+        conn.execute("""
+            UPDATE produtos p SET n_mercados = r.n, menor_preco = r.menor
+            FROM (SELECT p2.ean, COUNT(m.id) AS n, MIN(pa.preco) FILTER (WHERE m.id IS NOT NULL) AS menor
+                  FROM produtos p2 LEFT JOIN precos_atual pa ON pa.ean = p2.ean
+                  LEFT JOIN mercados m ON m.id = pa.mercado_id AND m.ativo = 1 GROUP BY p2.ean) r
+            WHERE r.ean = p.ean AND (p.n_mercados IS DISTINCT FROM r.n OR p.menor_preco IS DISTINCT FROM r.menor)""")
+        return
     conn.execute(
         """
         UPDATE produtos SET
@@ -658,58 +646,6 @@ def classificar_perecivel(nome: str | None) -> str:
     return "outros"
 
 
-def upsert_perecivel(
-    conn: sqlite3.Connection,
-    *,
-    mercado_id: int,
-    cod_interno: str,
-    nome: str,
-    preco: float,
-    unidade: str | None,
-    imagem_url: str | None,
-    url: str | None,
-    coletado_em: str,
-    so_no_site: bool = False,
-    preco_de: float | None = None,
-    desconto_pct: int | None = None,
-    oferta_tipo: str | None = None,
-) -> None:
-    """Upsert do preço ATUAL de um item fresco/por peso (sem EAN) num mercado.
-    Itens claramente não-frescos (ração, bebida, industrializado...) são ignorados."""
-    if classificar_perecivel(nome) == "outros":   # veto de não-fresco OU sem seção (pilha, sacola...)
-        return
-    unidade = unidade_perecivel(nome, unidade)
-    if oferta_tipo is None and desconto_pct:
-        oferta_tipo = "oferta"
-    nnorm = normalizar_nome(nome)
-    # histórico append-only, só na MUDANÇA de preço (dedup) — igual `precos` faz p/ EAN
-    ant = conn.execute(
-        "SELECT preco FROM pereciveis WHERE mercado_id = ? AND cod_interno = ?",
-        (mercado_id, cod_interno),
-    ).fetchone()
-    if ant is None or ant["preco"] is None or abs(float(ant["preco"]) - float(preco)) > 0.005:
-        conn.execute(
-            _SQL_INSERT_PERECIVEL_HIST,
-            (mercado_id, cod_interno, nnorm, preco, coletado_em),
-        )
-    conn.execute(
-        _SQL_UPSERT_PERECIVEL,
-        (mercado_id, cod_interno, nome, nnorm, classificar_perecivel(nome), preco,
-         unidade, imagem_url, url, coletado_em,
-         1 if so_no_site else 0, preco_de, desconto_pct, oferta_tipo),
-    )
-
-
-def upsert_link(
-    conn: sqlite3.Connection, *, ean: str, mercado_id: int, url: str, atualizado_em: str
-) -> None:
-    """Guarda/atualiza a URL da página do produto num mercado (para 'ver no site')."""
-    conn.execute(
-        _SQL_UPSERT_LINK,
-        (ean, mercado_id, url, atualizado_em),
-    )
-
-
 def contar(conn: sqlite3.Connection, tabela: str) -> int:
     return int(conn.execute(f"SELECT COUNT(*) AS n FROM {tabela}").fetchone()["n"])
 
@@ -718,21 +654,132 @@ def contar(conn: sqlite3.Connection, tabela: str) -> int:
 # Gravação EM LOTE. Item a item são 3-5 idas ao banco por produto; da nuvem (GitHub,
 # nos EUA) até o Supabase (São Paulo) cada ida custa ~130 ms, então um mercado de 12 mil
 # produtos levava horas. Em lote: 1 SELECT pros preços anteriores + executemany (que o
-# psycopg 3 manda em pipeline) — mesmo SQL e mesmas regras do inserir_preco/upsert_*.
+# psycopg 3 manda em pipeline).
 # ---------------------------------------------------------------------------
 def _em_blocos(seq: list, n: int = 500):
     for i in range(0, len(seq), n):
         yield seq[i:i + n]
 
 
+def tem_duvidas(conn) -> bool:
+    """A tabela da trava (supabase/qualidade.sql) existe? Sem ela, a trava fica desligada."""
+    if not isinstance(conn, _PgConn):
+        return False
+    if not hasattr(conn, "tem_duvidas"):
+        conn.tem_duvidas = conn.execute("SELECT to_regclass('privado.precos_duvida') AS t").fetchone()["t"] is not None
+    return conn.tem_duvidas
+
+
+# A conta é feita no banco e só volta quem precisa ser olhado (uns 300 de 95 mil preços): trazer o preço de
+# todos os mercados a cada coleta passaria do limite de tráfego do plano grátis.
+_SQL_SUSPEITOS = f"""
+    WITH novo AS (
+        SELECT n.ean, n.preco, COALESCE(e.ean_principal, n.ean) AS principal
+        FROM unnest(?::text[], ?::float8[]) AS n(ean, preco) LEFT JOIN produto_equivalente e ON e.ean = n.ean
+    ), fora AS (
+        SELECT n.ean, pa.mercado_id, pa.preco FROM novo n JOIN precos_atual pa ON pa.ean = n.principal
+        UNION
+        SELECT n.ean, pa.mercado_id, pa.preco FROM novo n JOIN produto_equivalente g ON g.ean_principal = n.principal
+        JOIN precos_atual pa ON pa.ean = g.ean
+    ), juntos AS (
+        SELECT f.ean, array_agg(f.preco) AS outros FROM fora f JOIN mercados m ON m.id = f.mercado_id AND m.ativo = 1
+        WHERE f.mercado_id <> ? GROUP BY f.ean
+    ), parados AS (
+        SELECT d.ean, array_agg(d.preco) AS parados FROM privado.precos_duvida d
+        WHERE d.motivo = 'longe' AND d.mercado_id <> ? GROUP BY d.ean
+    )
+    SELECT n.ean, p.nome_canonico AS nome, j.outros, x.parados, pa.preco AS antes, d.preco AS d_preco, d.motivo,
+           d.referencia, d.mostrar, extract(epoch FROM now() - d.desde)::float8 / 3600 AS espera
+    FROM novo n
+    LEFT JOIN juntos j ON j.ean = n.ean
+    LEFT JOIN parados x ON x.ean = n.ean
+    LEFT JOIN precos_atual pa ON pa.ean = n.ean AND pa.mercado_id = ?
+    LEFT JOIN produtos p ON p.ean = n.principal
+    LEFT JOIN privado.precos_duvida d ON d.ean = n.ean AND d.mercado_id = ?
+    WHERE d.ean IS NOT NULL OR x.ean IS NOT NULL OR n.preco = ANY(?::float8[])
+       OR EXISTS (SELECT 1 FROM unnest(j.outros) o WHERE greatest(o, n.preco) > {trava.LONGE} * least(o, n.preco))
+       OR (j.ean IS NULL AND greatest(pa.preco, n.preco) > {trava.SALTO} * least(pa.preco, n.preco))
+"""
+
+
+def segurar_duvidas(conn, mercado_id: int, itens: list[dict], de_enfeite=frozenset()) -> list[dict]:
+    """Passa os itens pela trava (analise/trava.py) e devolve só os que podem entrar no app. O resto sai do app e
+    fica em privado.precos_duvida, para o dono ver na gestão; se ele mandar mostrar, vale enquanto o preço for esse."""
+    if not itens or not tem_duvidas(conn):
+        return itens
+    por_ean = {it["ean"]: it for it in itens}
+    fora: dict[str, tuple] = {}
+    limpos: list[str] = []
+    liberados: list[str] = []
+    for r in conn.execute(_SQL_SUSPEITOS, (list(por_ean), [float(it["preco"]) for it in por_ean.values()], mercado_id,
+                                           mercado_id, mercado_id, mercado_id, list(de_enfeite))).fetchall():
+        it = por_ean[r["ean"]]
+        nome = it.get("nome") or (it.get("produto") or [None])[0]
+        igual = r["d_preco"] is not None and abs(r["d_preco"] - it["preco"]) <= 0.1 * r["d_preco"]
+        if igual and r["mostrar"]:
+            liberados.append(r["ean"])
+            continue
+        d = trava.avaliar(it["preco"], nome, trava.Contexto(
+            nome=r["nome"], outros=r["outros"] or [], parados=r["parados"] or [],
+            antes=r["antes"] or (r["referencia"] if r["motivo"] == "salto" else None),
+            espera=r["espera"] if igual else 0), de_enfeite)
+        if d:
+            fora[r["ean"]] = (mercado_id, r["ean"], it["preco"], nome, it.get("url"), d.motivo, d.referencia)
+        elif r["d_preco"] is not None:
+            limpos.append(r["ean"])
+    if fora:
+        conn.executemany("""
+            INSERT INTO privado.precos_duvida AS d (mercado_id, ean, preco, nome, url, motivo, referencia)
+            VALUES (?, ?, ?, ?, ?, ?, ?)
+            ON CONFLICT (mercado_id, ean) DO UPDATE SET
+                desde = CASE WHEN abs(d.preco - excluded.preco) <= 0.1 * d.preco THEN d.desde ELSE now() END,
+                mostrar = d.mostrar AND abs(d.preco - excluded.preco) <= 0.1 * d.preco,
+                preco = excluded.preco, nome = excluded.nome, url = COALESCE(excluded.url, d.url),
+                motivo = excluded.motivo, referencia = excluded.referencia, visto_em = now()""", list(fora.values()))
+        tirar_do_app(conn, "precos_atual", "mercado_id = ? AND ean = ANY(?)", (mercado_id, list(fora)))
+    if limpos:
+        conn.execute("DELETE FROM privado.precos_duvida WHERE mercado_id = ? AND ean = ANY(?)", (mercado_id, limpos))
+    if liberados:
+        conn.execute("UPDATE privado.precos_duvida SET visto_em = now() WHERE mercado_id = ? AND ean = ANY(?)",
+                     (mercado_id, liberados))
+    return [it for it in itens if it["ean"] not in fora]
+
+
+_CAMPOS_PRECO = (("ean", "text"), ("preco", "float8"), ("so_no_site", "int"), ("preco_de", "float8"),
+                 ("desconto_pct", "int"), ("oferta_tipo", "text"))
+
+
+def _vistos_de_novo(conn, mercado_id: int, itens: list[dict], coletado_em: str) -> set[str]:
+    """Preço e oferta iguais aos que já estão no app: só acerta a data, tudo de uma vez."""
+    colunas = [[it["ean"] for it in itens], [float(it["preco"]) for it in itens],
+               [1 if it.get("so_no_site") else 0 for it in itens], [it.get("preco_de") for it in itens],
+               [it.get("desconto_pct") for it in itens],
+               [it.get("oferta_tipo") or ("oferta" if it.get("desconto_pct") else None) for it in itens]]
+    linhas = conn.execute(
+        "UPDATE precos_atual pa SET coletado_em = ? FROM unnest("
+        + ", ".join(f"?::{t}[]" for _, t in _CAMPOS_PRECO) + ") AS n(" + ", ".join(c for c, _ in _CAMPOS_PRECO) + ") "
+        "WHERE pa.mercado_id = ? AND pa.ean = n.ean AND abs(pa.preco - n.preco) <= 0.005 "
+        "AND pa.so_no_site = n.so_no_site AND pa.preco_de IS NOT DISTINCT FROM n.preco_de "
+        "AND pa.desconto_pct IS NOT DISTINCT FROM n.desconto_pct AND pa.oferta_tipo IS NOT DISTINCT FROM n.oferta_tipo "
+        "RETURNING pa.ean", (coletado_em, *colunas, mercado_id)).fetchall()
+    return {r["ean"] for r in linhas}
+
+
 def gravar_lote_ean(conn, mercado_id: int, itens: list[dict], coletado_em: str,
-                    origem: str = "online") -> int:
+                    origem: str = "online", leve: bool = False, de_enfeite=frozenset()) -> int:
     """Grava produtos com EAN de um mercado de uma vez. Cada item: ean, preco,
     preco_por_unidade, so_no_site, preco_de, desconto_pct, oferta_tipo e, opcionais,
-    produto=(nome, marca, categoria, unidade, qtd_embalagem, imagem_url) e url.
-    Mesma regra do inserir_preco: histórico só quando o preço muda."""
+    produto=(nome, marca, categoria, unidade, qtd_embalagem, imagem_url), nome (o da loja) e url.
+    Histórico só quando o preço muda. Tudo passa pela trava; devolve quantos entraram no app.
+    `leve`: produto com o mesmo preço só ganha a data nova (nome, foto e link ficam como estão)."""
+    # sempre na mesma ordem: dois mercados gravando os mesmos produtos ao mesmo tempo não se travam
+    itens = sorted(segurar_duvidas(conn, mercado_id, itens, de_enfeite), key=lambda it: it["ean"])
+    entraram = len(itens)
+    if leve and itens and isinstance(conn, _PgConn):
+        iguais = _vistos_de_novo(conn, mercado_id, itens, coletado_em)
+        itens = [it for it in itens if it["ean"] not in iguais]
     if not itens:
-        return 0
+        return entraram
     ant: dict[str, float | None] = {}
     for bloco in _em_blocos([it["ean"] for it in itens]):
         marcas = ",".join("?" * len(bloco))
@@ -746,7 +793,7 @@ def gravar_lote_ean(conn, mercado_id: int, itens: list[dict], coletado_em: str,
         ean, preco = it["ean"], it["preco"]
         oferta_tipo = it.get("oferta_tipo")
         if oferta_tipo is None and it.get("desconto_pct"):
-            oferta_tipo = "oferta"   # mesma regra do inserir_preco
+            oferta_tipo = "oferta"   # aberta a todos: só o coletor sabe se o preço exige clube
         if it.get("produto"):
             produtos.append((ean, *it["produto"], _prefixo_foto(it["produto"][5])))
         a = ant.get(ean)
@@ -763,11 +810,11 @@ def gravar_lote_ean(conn, mercado_id: int, itens: list[dict], coletado_em: str,
                         (_SQL_UPSERT_PRECO_ATUAL, atual), (_SQL_UPSERT_LINK, links)):
         if linhas:
             conn.executemany(sql, linhas)
-    return len(itens)
+    return entraram
 
 
 def gravar_lote_pereciveis(conn, mercado_id: int, itens: list[dict], coletado_em: str) -> int:
-    """Versão em lote do upsert_perecivel (mesmos filtros e mesmo histórico por mudança).
+    """O mesmo para os frescos (sem código de barras). O que não é fresco (ração, bebida, sacola...) fica de fora.
     Cada item: cod_interno, nome, preco, unidade, imagem_url, url, so_no_site, preco_de,
     desconto_pct, oferta_tipo."""
     # veto de não-fresco OU sem seção de fresco (pilha, sacola de Natal...) não entra

@@ -35,6 +35,7 @@ class ItemColeta:
     desconto_pct: int | None = None   # % de desconto anunciado no site (quando houver)
     oferta_tipo: str | None = None    # 'fidelidade' (exige cartão/app) | 'oferta' (pra todos) | None
     esgotado: bool = False            # a loja mostra o preço, mas não tem pra vender
+    sku: str | None = None            # código do item DENTRO da loja (pra perguntar o preço de novo)
 
 
 @dataclass
@@ -56,6 +57,16 @@ class ItemPerecivel:
     desconto_pct: int | None = None   # % de desconto anunciado no site
     oferta_tipo: str | None = None    # 'fidelidade' (exige cartão/app) | 'oferta' (pra todos) | None
     esgotado: bool = False            # a loja mostra o preço, mas não tem pra vender
+    sku: str | None = None            # código do item DENTRO da loja (pra perguntar o preço de novo)
+
+
+@dataclass
+class Alvo:
+    """Um item que o app mostra, para perguntar à loja (Coletor.perguntar)."""
+    chave: str                # EAN; ou o código interno do mercado, se for fresco
+    nome: str
+    url: str | None = None
+    fresco: bool = False
 
 
 def chave_dedup(item) -> str:
@@ -95,6 +106,11 @@ class Coletor(ABC):
     url_base: str
     plataforma: str
     cidade: str | None
+    lista_inteira = False   # True: coletar_catalogo traz o que as lojas de Campinas vendem, e quem não veio
+                            # nela é perguntado um por um (perguntar) antes de sair do app
+    completo = False        # a loja respondeu tudo? Se não, só sai do app o que ela disse que acabou
+    leve = False            # rodada de 3 em 3 horas: não vai atrás de produto novo que custe uma consulta a mais
+    problema: str | None = None   # o que o dono precisa saber, mas não impediu a coleta (a rodada sai com erro)
 
     @abstractmethod
     def coletar(self, sementes: list[tuple[str, str]]) -> Iterator[ItemColeta]:

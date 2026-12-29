@@ -1,14 +1,13 @@
-"""Refresh RÁPIDO de preços (só os produtos que JÁ estão no banco).
+"""Refresh RÁPIDO de preços (só os produtos que JÁ estão no banco) do mercado que não dá a lista por loja.
 
-Diferente de `coletar.py` (que varre o catálogo inteiro pra DESCOBRIR produtos novos,
-lento ~15 min/mercado), este reconsulta em LOTE os EANs já conhecidos de cada mercado
-VTEX — via `fq=alternateIds_Ean` (~40 por requisição) — e atualiza preço/desconto em
-poucos minutos. Ideal pra rodar com FREQUÊNCIA (ex.: de 3 em 3h) e manter o preço
-sempre fresco entre as varreduras completas diárias.
+Hoje é só o Pague Menos: os outros mandam a lista inteira das lojas de Campinas, e quem os
+atualiza de 3 em 3 horas é o `coletar.py --leve`. Este reconsulta em LOTE os EANs já
+conhecidos — via `fq=alternateIds_Ean` (~40 por requisição) — em poucos minutos, entre as
+varreduras completas (`coletar.py superpaguemenos`), que descobrem os produtos novos.
 
 Uso:
-    python refrescar.py                # todos os mercados VTEX ativos
-    python refrescar.py savegnago      # só o(s) slug(s) informados
+    python refrescar.py                    # todo mercado VTEX ativo com "por_loja": false
+    python refrescar.py superpaguemenos    # só o(s) slug(s) informados
 
 Robusto: retry+backoff e disjuntor (MercadoIndisponivel) já vêm do coletor VTEX; um
 mercado rate-limitado é abortado rápido (mantém o preço antigo, que o app marca como
@@ -80,7 +79,8 @@ def refrescar_vtex(conn, cfg: dict, delay: float, contato: str) -> int:
                     vendendo.add(item.ean)
                     medida = normalizar.extrair_medida(item.nome)
                     ppu, _ = normalizar.preco_por_unidade(item.preco, medida)
-                    lote.append({"ean": item.ean, "preco": item.preco, "preco_por_unidade": ppu,
+                    lote.append({"ean": item.ean, "nome": item.nome, "url": item.url,
+                                 "preco": item.preco, "preco_por_unidade": ppu,
                                  "so_no_site": item.so_no_site, "preco_de": item.preco_de,
                                  "desconto_pct": item.desconto_pct, "oferta_tipo": item.oferta_tipo})
                 # em lote: da nuvem (EUA -> banco em SP) item a item custava ~3 idas por produto
@@ -117,6 +117,7 @@ def main(argv: list[str]) -> int:
 
     filtro = set(argv[1:])
     alvos = [m for m in mercados if m.get("ativo") and m.get("plataforma") in REFRESHERS
+             and not m.get("params", {}).get("por_loja", True)
              and (not filtro or m["slug"] in filtro)]
     if not alvos:
         log.error("Nenhum mercado com refresh disponível (filtro=%s). Plataformas: %s",

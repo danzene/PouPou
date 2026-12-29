@@ -1,0 +1,19 @@
+name: Fiscal dos precos (nuvem)
+
+# 1x por dia, as 11h30: sorteia produtos do app e pergunta o preco a cada loja, por outro caminho que
+# nao o da coleta. Acerta o que estiver errado e termina com erro (e-mail) se um mercado ficar abaixo de 95%.
+
+on:
+  workflow_dispatch: {}    # quem dispara e o pg_cron do Supabase (supabase/agendador.sql)
+
+concurrency:
+  group: fiscal-precos
+  cancel-in-progress: false
+
+jobs:
+  fiscal:
+    uses: ./.github/workflows/_coleta.yml
+    secrets: inherit
+    with:
+      timeout: 30
+      comandos: python fiscal.py

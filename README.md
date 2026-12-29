@@ -21,9 +21,10 @@ verduras, pelo nome.
 ## Programas
 
 ```bash
-python coletar.py savegnago covabra    # catálogo completo dos mercados escolhidos
-python refrescar.py savegnago          # só atualiza o preço do que já se conhece (rápido)
-python conferir_precos.py              # sorteia produtos e compara o banco com o site
+python coletar.py savegnago covabra    # tudo o que os mercados escolhidos vendem em Campinas
+python coletar.py --leve               # o mesmo, de 3 em 3 horas (menos o Pague Menos)
+python refrescar.py                    # Pague Menos: só atualiza o preço do que já se conhece
+python fiscal.py savegnago             # sorteia produtos do app e pergunta o preço à loja
 python agrupar_equivalentes.py         # junta códigos de barras diferentes do mesmo produto
 python limpar_indisponiveis.py         # tira do app o que a loja não confirma há mais de 36 horas
 python manutencao.py                   # compacta o histórico (nenhum preço se perde)
@@ -49,5 +50,7 @@ O `.env` guarda as senhas e nunca vai para o Git.
 
 - **Histórico não se perde:** ele guarda cada mudança de preço de cada produto em cada mercado.
 - **Coleta educada:** respeita o `robots.txt`, espera entre um pedido e outro e para se a loja pedir.
-- **Na dúvida, não mostra:** tamanho ou preço por quilo que não está claro fica de fora.
+- **Na dúvida, não mostra:** tamanho ou preço por quilo que não está claro fica de fora, e preço sem sentido para na
+  trava (`analise/trava.py`) até o dono olhar na gestão.
+- **Preço de 1 unidade, na loja de Campinas:** "a partir de 6" e "leve 4, pague 3" não contam.
 - **Quem não assina não recebe o nome do mercado mais barato:** o servidor nem envia.

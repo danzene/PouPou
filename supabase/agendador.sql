@@ -51,9 +51,12 @@ select cron.schedule('poupou-pague-menos', '0 8,20 * * *',   $$select privado.di
 -- vigia: falha (e o GitHub manda e-mail pro dono) se algum mercado ativo parou de atualizar
 select cron.schedule('poupou-saude',       '0 15 * * *',     $$select privado.disparar_workflow('saude-coleta.yml')$$);      -- 12:00
 select cron.schedule('poupou-vtex',        '0 11 * * *',     $$select privado.disparar_workflow('coleta-vtex.yml')$$);       -- 08:00
-select cron.schedule('poupou-refresh',     '30 */3 * * *',   $$select privado.disparar_workflow('refresh-vtex.yml')$$);      -- a cada 3h
-select cron.schedule('poupou-vip-tenda',   '15 1,9,17 * * *',$$select privado.disparar_workflow('coleta-vip-tenda.yml')$$);  -- 22:15, 06:15, 14:15
-select cron.schedule('poupou-gpa',         '0 6 * * *',      $$select privado.disparar_workflow('coleta-gpa.yml')$$);        -- 03:00
+-- de 3 em 3 horas, das 06:30 às 21:30 (de madrugada o Dalben desliga as ofertas: o preço subiria e desceria todo dia)
+select cron.schedule('poupou-refresh',     '30 0,9,12,15,18,21 * * *', $$select privado.disparar_workflow('refresh-vtex.yml')$$);
+-- confere na loja uma amostra do que o app mostra (fiscal.py)
+select cron.schedule('poupou-fiscal',      '30 14 * * *',    $$select privado.disparar_workflow('fiscal-precos.yml')$$);     -- 11:30
+-- aposentados em 12/2026: todo mercado que manda a lista inteira entrou na rodada de 3 em 3 horas
+select cron.unschedule(jobname) from cron.job where jobname in ('poupou-vip-tenda', 'poupou-gpa');
 select cron.schedule('poupou-avisos',      '45 13 * * *',    $$select privado.disparar_workflow('avisos-precos.yml')$$);     -- 10:45, depois da coleta da manhã
 -- o site caiu? -> supabase/vigia_site.sql (confere a cada 3 min e avisa no celular)
 

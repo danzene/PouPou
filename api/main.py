@@ -2235,7 +2235,7 @@ def logo(fname: str):
 # ============================ ADMIN (exige is_admin) ============================
 @app.get("/admin/coleta")
 def admin_coleta(authorization: str | None = Header(None)):
-    """Saúde da coleta por mercado: produtos, % atualizado nas últimas 24h, última coleta, carnes frescas."""
+    """Saúde da coleta por mercado: produtos, % atualizado nas últimas 24h, última coleta."""
     conn = _conn()
     try:
         if not _admin_uid(conn, authorization):
@@ -2253,17 +2253,12 @@ def admin_coleta(authorization: str | None = Header(None)):
                GROUP BY m.id, m.slug, m.nome, m.plataforma, m.ativo""",
             (c24, c7d),
         ).fetchall()
-        carnes = {r["slug"]: (r["n"] or 0) for r in conn.execute(
-            """SELECT m.slug, SUM(CASE WHEN p.coletado_em >= ? THEN 1 ELSE 0 END) AS n
-               FROM mercados m LEFT JOIN pereciveis p ON p.mercado_id = m.id AND p.categoria = 'carnes'
-               GROUP BY m.slug""", (c24,))}
         out = []
         for r in rows:
             n, f, v = (r["n_produtos"] or 0), (r["frescos_24h"] or 0), (r["vistos_7d"] or 0)
             out.append({"slug": r["slug"], "nome": r["nome"], "plataforma": r["plataforma"],
-                        "ativo": bool(r["ativo"]), "n_produtos": n, "n_no_site": v, "n_fora_site": n - v,
-                        "pct_24h": round(100 * f / v) if v else 0, "ultima": r["ultima"],
-                        "carnes_frescas_24h": carnes.get(r["slug"], 0)})
+                        "ativo": bool(r["ativo"]), "n_produtos": n,
+                        "pct_24h": round(100 * f / v) if v else 0, "ultima": r["ultima"]})
         out.sort(key=lambda x: (not x["ativo"], -x["n_produtos"]))
         return {"mercados": out}
     finally:
@@ -3149,6 +3144,59 @@ def admin_toggle_mercado(slug: str, body: dict = Body(...), authorization: str |
         with _MEMO_TRAVA:
             _MEMO.clear()               # as listas guardadas ainda tinham o mercado de antes
         return {"ok": True, "slug": slug, "ativo": bool(ativo)}
+    finally:
+        conn.close()
+
+
+@app.get("/admin/qualidade")
+def admin_qualidade(authorization: str | None = Header(None)):
+    """O último fiscal de cada mercado (fiscal.py) e os preços que a trava segurou (analise/trava.py)."""
+    conn = _conn()
+    try:
+        if not _admin_uid(conn, authorization):
+            raise HTTPException(status_code=403, detail="Acesso restrito")
+        if not database.tem_duvidas(conn):
+            return {"fiscal": [], "duvidas": []}
+        fiscal = conn.execute(
+            "SELECT DISTINCT ON (f.mercado_id) m.slug, f.quando, f.conferidos, f.certos, f.erros "
+            "FROM privado.fiscal_precos f JOIN mercados m ON m.id = f.mercado_id "
+            "WHERE m.ativo = 1 ORDER BY f.mercado_id, f.dia DESC").fetchall()
+        duvidas = conn.execute(
+            "SELECT m.slug, d.ean, d.nome, d.preco, d.motivo, d.referencia, d.url, d.mostrar "
+            "FROM privado.precos_duvida d JOIN mercados m ON m.id = d.mercado_id "
+            "WHERE m.ativo = 1 ORDER BY d.mostrar, d.desde DESC, d.ean").fetchall()
+        return {"fiscal": [{**dict(r), "quando": _iso(r["quando"])} for r in fiscal], "duvidas": [dict(r) for r in duvidas]}
+    finally:
+        conn.close()
+
+
+@app.post("/admin/duvida")
+def admin_duvida(body: dict = Body(...), authorization: str | None = Header(None)):
+    """O dono decide sobre um preço que a trava segurou: mostra no app (enquanto a loja cobrar isso) ou não."""
+    conn = _conn()
+    try:
+        if not _admin_uid(conn, authorization):
+            raise HTTPException(status_code=403, detail="Acesso restrito")
+        ean, mostrar = str(body.get("ean") or ""), bool(body.get("mostrar"))
+        d = database.tem_duvidas(conn) and conn.execute(
+            "UPDATE privado.precos_duvida d SET mostrar = ? FROM mercados m WHERE m.id = d.mercado_id AND m.slug = ? "
+            "AND d.ean = ? RETURNING d.mercado_id, d.preco, d.nome, d.url, d.visto_em",
+            (mostrar, str(body.get("mercado") or ""), ean)).fetchone()
+        if not d:
+            raise HTTPException(status_code=404, detail="Esse preço não está mais em dúvida.")
+        if mostrar:
+            medida = normalizar.extrair_medida(d["nome"])
+            item = {"ean": ean, "preco": d["preco"], "url": d["url"],
+                    "preco_por_unidade": normalizar.preco_por_unidade(d["preco"], medida)[0]}
+            if not conn.execute("SELECT 1 FROM produtos WHERE ean = ?", (ean,)).fetchone():
+                item["produto"] = (d["nome"], None, None, medida and medida.unidade, medida and medida.qtd_base, None)
+            database.gravar_lote_ean(conn, d["mercado_id"], [item], d["visto_em"].astimezone(timezone.utc).isoformat())
+        else:
+            database.tirar_esgotados(conn, d["mercado_id"], eans=[ean])
+        database.rebuild_resumo(conn)
+        with _MEMO_TRAVA:
+            _MEMO.clear()
+        return {"ok": True}
     finally:
         conn.close()
 

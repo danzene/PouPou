@@ -16,7 +16,8 @@ LISTA INTEIRA, POR LOJA (dez/2026): POST /pa/search/category-page {multiCategory
 resultsPerPage: 100} devolve tudo o que UMA loja tem, com estoque; o que acabou vem com
 stock=false e sem preço. As lojas que atendem um CEP saem em GET /pa/v2/delivery/ecom/{cep}.
 O preço das lojas normais de Campinas é o mesmo; as "Minuto" (24 e 2793) cobram outro e ficam
-de fora. Só o EAN dos produtos novos custa 1 página cada (`novos_por_rodada`, na rodada completa).
+de fora. Só o EAN dos produtos novos custa 1 página cada (`novos_por_rodada`, na rodada completa, e no
+máximo `minutos_novos`: em 29/12/2026 foram 3.000 a 2 s cada e o GitHub cortou a rodada no meio).
 A busca por termo (coletar) ficou de reserva, para quando a lista falhar.
 """
 from __future__ import annotations
@@ -56,12 +57,14 @@ class ColetorGPA(Coletor):
         self, *, slug: str, nome: str, url_base: str, store_id: int = 461,
         cidade: str | None = None, delay: float = 0.6, timeout: float = 25.0,
         max_por_termo: int = 48, limite_por_rodada: int = 3000,
-        lojas: list[int] | None = None, novos_por_rodada: int = 3000,
+        lojas: list[int] | None = None, novos_por_rodada: int = 3000, minutos_novos: float = 40,
         contato: str = "contato@exemplo.com", **_ignorado,
     ) -> None:
         self.slug = slug
         self.lojas = [int(lj) for lj in lojas or []]   # de Campinas, na ordem de preferência
         self.novos_por_rodada = int(novos_por_rodada)
+        self.minutos_novos = float(minutos_novos)
+        self._novos_ate = float("inf")
         self.lista_inteira = bool(self.lojas)
         self.esgotados: dict[str, object] = {}
         self.completo = False       # True = todas as páginas vieram (o que não veio, não vende)
@@ -161,6 +164,7 @@ class ColetorGPA(Coletor):
             ordem = list(achados)
             random.shuffle(ordem)   # os sem EAN não ficam guardados: a ordem muda pra eles não travarem a fila dos novos
             self._novos = self.novos_por_rodada if self.leve else 0
+            self._novos_ate = time.monotonic() + self.minutos_novos * 60
             self._conhecido = next((pid for pid in ordem if pid in self._ean_por_id), None)
             for pid in ordem:
                 p, dep = achados[pid]
@@ -220,7 +224,7 @@ class ColetorGPA(Coletor):
         peso = bool(p.get("variableWeight"))
         ean = self._ean_por_id.get(pid)
         if ean is None and not peso and pid not in self._sem_ean:
-            if self._novos >= self.novos_por_rodada:
+            if self._novos >= self.novos_por_rodada or time.monotonic() >= self._novos_ate:   # o resto, amanhã
                 return None
             self._novos += 1
             ean = self._ean(client, pid)
